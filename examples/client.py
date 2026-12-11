@@ -25,8 +25,8 @@ class Client:
             return result
 
 
-def spawn(volume):
-    return subprocess.Popen([sys.executable, "-m", "gridshade", "--volume", str(volume), "--port", "0", "--auto-rows", "0"],
+def spawn(volume, *extra):
+    return subprocess.Popen([sys.executable, "-m", "gridshade", "--volume", str(volume), "--port", "0", "--auto-rows", "0", *extra],
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
 
 
@@ -37,7 +37,8 @@ def service(volume):
         line = process.stdout.readline()
         if not line:
             raise RuntimeError(process.communicate(timeout=5)[1])
-        yield Client(line.split()[-1]), process
+        origin = next(word for word in line.split() if word.startswith("http://"))
+        yield Client(origin), process
     finally:
         if process.poll() is None:
             process.terminate()

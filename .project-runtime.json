@@ -65,6 +65,10 @@
     {
       "workflow_id": "lease",
       "command": "python3 -m examples.exercise lease"
+    },
+    {
+      "workflow_id": "handover",
+      "command": "python3 -m examples.handover normal"
     }
   ]
 }

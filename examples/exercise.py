@@ -143,7 +143,7 @@ def recovered(volume, case):
         if case == "lease":
             with spawn(volume) as other:
                 output, error = other.communicate(timeout=5)
-                assert not output and "占用" in error and other.returncode == 2
+                assert not output and "占用" in error and other.returncode == 75
             assert window(client) == expected
             return {"competing_open": "refused", "owner_seq": expected["seq"]}
         process.kill()

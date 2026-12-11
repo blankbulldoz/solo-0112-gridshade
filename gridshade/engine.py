@@ -1,5 +1,7 @@
 from contextlib import contextmanager
 from threading import RLock
+from time import time
+from uuid import uuid4
 
 from .errors import ServiceError
 from .journal import Journal
@@ -11,14 +13,23 @@ from .view import View
 
 
 class Engine:
-    def __init__(self, path):
+    def __init__(self, path, wait=0.0):
         self.lock = RLock()
-        self.lease = VolumeLease(path)
+        self.writer = uuid4().hex
+        self.started = round(time(), 3)
+        self.recovery = None
+        self.lease = VolumeLease(path, wait=wait)
         self.root = self.lease.path
+        self.lease.note("opening", writer=self.writer, started=self.started)
         try:
             opened = open_volume(self.root)
             self.journal = Journal(self.root, opened.generation)
-        except BaseException:
+        except BaseException as exc:
+            try:
+                self.lease.note("open-failed", writer=self.writer, started=self.started,
+                                failure=type(exc).__name__, detail=str(exc)[:200])
+            except OSError:
+                pass
             self.lease.close()
             raise
         self.manifest = opened.manifest
@@ -29,10 +40,25 @@ class Engine:
         self.frozen = None
         self.blocked = False
         self.pins = Pins()
+        self.lease.note("serving", writer=self.writer, started=self.started,
+                        seq=self.seq, checkpoint=self.manifest.high,
+                        generation=self.journal.generation)
 
     def close(self):
         try:
-            self.journal.close()
+            try:
+                self.journal.close()
+                failure = None
+            except OSError as exc:
+                failure = str(exc)[:200]
+            try:
+                with self.lock:
+                    self.lease.note("stopped" if failure is None else "stop-uncertain",
+                                    writer=self.writer, started=self.started, seq=self.seq,
+                                    checkpoint=self.manifest.high, generation=self.journal.generation,
+                                    at=round(time(), 3), **({"detail": failure} if failure else {}))
+            except OSError:
+                pass
         finally:
             self.lease.close()
 
@@ -65,6 +91,7 @@ class Engine:
     def status(self):
         with self.lock:
             return {
+                "writer": self.writer, "opened_at": self.started,
                 "seq": self.seq, "checkpoint": self.manifest.high, "generation": self.journal.generation,
                 "active_rows": self.active.count, "frozen_rows": self.frozen.count if self.frozen is not None else 0,
                 "runs": len(self.segments), "run_rows": sum(s.index.count for s in self.segments),

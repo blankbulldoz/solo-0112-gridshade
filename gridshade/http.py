@@ -4,6 +4,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from .encoding import decode, encode
 from .errors import ServiceError
+from .handover import handover_report
 from .routes import route_request
 from .static import asset
 
@@ -32,6 +33,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Gridshade-Writer", self.server.engine.writer)
         self.send_header("Content-Security-Policy", "default-src 'self'; object-src 'none'; frame-ancestors 'none'")
         self.end_headers()
         self.wfile.write(data)
@@ -53,7 +55,9 @@ class Handler(BaseHTTPRequestHandler):
     def handle_route(self):
         try:
             url = urlsplit(self.path)
-            if self.command == "GET" and (resource := asset(url.path)) is not None:
+            if self.command == "GET" and url.path == "/gridshade/v1/handover":
+                status, data, media = 200, encode(handover_report(self.server.engine)), "application/json; charset=utf-8"
+            elif self.command == "GET" and (resource := asset(url.path)) is not None:
                 status, data, media = 200, *resource
             else:
                 try:
