@@ -1,0 +1,2570 @@
+{
+  "task_source_schema_version": 1,
+  "cc_feedback_profile": "cc-feedback-2611",
+  "project_domain": "系统与存储",
+  "project_subdirection": "WAL/LSM 并发与崩溃恢复",
+  "supported_task_types": [
+    "功能开发",
+    "代码重构",
+    "功能优化",
+    "依赖升级与迁移",
+    "质量保障",
+    "项目维护",
+    "技术讨论",
+    "问题排查与诊断",
+    "部署运维"
+  ],
+  "type_coverage": {
+    "功能开发": {
+      "status": "supported",
+      "reason": "切面寿命、批准启用、差分与整面提交有独立扩展缝",
+      "source_anchors": [
+        "gridshade/pins.py",
+        "gridshade/composite.py",
+        "gridshade/submission.py"
+      ]
+    },
+    "Bugfix": {
+      "status": "no_verified_defect",
+      "reason": "健康基线通过工作流及故障对照，未记录可复现且符合难度的现有缺陷"
+    },
+    "代码重构": {
+      "status": "supported",
+      "reason": "刷段和压实的发布边界共用清单，具备独立提炼发布职责的源码材料",
+      "source_anchors": [
+        "gridshade/layout.py",
+        "gridshade/manifest.py",
+        "gridshade/recovery.py"
+      ]
+    },
+    "功能优化": {
+      "status": "supported",
+      "reason": "修订竞争、窗口遍历及收据保有量可扩展现有操作",
+      "source_anchors": [
+        "gridshade/submission.py",
+        "gridshade/window.py",
+        "gridshade/receipts.py"
+      ]
+    },
+    "依赖升级与迁移": {
+      "status": "supported",
+      "reason": "清单与日志有独立格式标识，迁移须跨读取顺序和真实卷状态",
+      "source_anchors": [
+        "gridshade/manifest.py",
+        "gridshade/frames.py",
+        "gridshade/recovery.py"
+      ]
+    },
+    "质量保障": {
+      "status": "supported",
+      "reason": "隔离卷能验证帧、快照和后台发布的交互",
+      "source_anchors": [
+        "gridshade/recovery.py",
+        "gridshade/frames.py",
+        "gridshade/layout.py"
+      ]
+    },
+    "项目维护": {
+      "status": "supported",
+      "reason": "卷格式及恢复兼容基线可用于维护历史卷说明和交接证据",
+      "source_anchors": [
+        "gridshade/manifest.py",
+        "gridshade/lease.py",
+        "gridshade/recovery.py"
+      ]
+    },
+    "技术讨论": {
+      "status": "supported",
+      "reason": "基于真实卷布局和旧切面取舍可以形成有证据的保留策略决策",
+      "source_anchors": [
+        "gridshade/layout.py",
+        "gridshade/merge.py",
+        "gridshade/pins.py"
+      ]
+    },
+    "问题排查与诊断": {
+      "status": "supported",
+      "reason": "读取启动拒绝及修复数据，能区分不同物理条件引起的失败",
+      "source_anchors": [
+        "gridshade/recovery.py",
+        "gridshade/frames.py",
+        "gridshade/journal.py"
+      ]
+    },
+    "部署运维": {
+      "status": "supported",
+      "reason": "单所有者与启动检查决定同卷进程交接",
+      "source_anchors": [
+        "gridshade/lease.py",
+        "gridshade/__main__.py",
+        "gridshade/recovery.py"
+      ]
+    },
+    "泛Agent需求": {
+      "status": "unsupported",
+      "reason": "当前产品靠可复现的固定存储契约决策，未发现必须由通用 Agent 综合操作才完成的独立需求"
+    }
+  },
+  "prompt_contract": {
+    "schema_version": 1,
+    "mode": "integrated",
+    "baseline_tier": "deep-task-ready",
+    "generation_scope": {
+      "mode": "all_supported"
+    },
+    "maximum_project_prompts": 10,
+    "minimum_active_prompts": {},
+    "minimum_anchors": {
+      "功能开发": 15,
+      "功能优化": 15,
+      "依赖升级与迁移": 15,
+      "部署运维": 15,
+      "质量保障": 15
+    },
+    "capacity_floor": {
+      "modules": 8,
+      "workflows": 10,
+      "mechanisms": 8,
+      "entities": 8,
+      "state_machines": 5,
+      "extension_seams": 12,
+      "tension_points": 10
+    }
+  },
+  "entities": [
+    {
+      "id": "device",
+      "label": "探测器",
+      "invariants": [
+        "几何登记后稳定"
+      ]
+    },
+    {
+      "id": "point",
+      "label": "坐标标记",
+      "invariants": [
+        "台架显式放行优先于出厂遮点"
+      ]
+    },
+    {
+      "id": "window",
+      "label": "采集窗口",
+      "invariants": [
+        "半开边界"
+      ]
+    },
+    {
+      "id": "pin",
+      "label": "固定令牌",
+      "invariants": [
+        "仅进程期内有效"
+      ]
+    },
+    {
+      "id": "receipt",
+      "label": "提交收据",
+      "invariants": [
+        "同设备同请求号只确认一次"
+      ]
+    },
+    {
+      "id": "frame",
+      "label": "日志帧",
+      "invariants": [
+        "只接收连续完整事务"
+      ]
+    },
+    {
+      "id": "run",
+      "label": "不可变排序段",
+      "invariants": [
+        "摘要及版本上界与清单一致"
+      ]
+    },
+    {
+      "id": "catalog",
+      "label": "持久清单",
+      "invariants": [
+        "已覆盖日志在发布后才可回收"
+      ]
+    },
+    {
+      "id": "job",
+      "label": "维护任务",
+      "invariants": [
+        "卷中同时最多一个任务"
+      ]
+    },
+    {
+      "id": "lease",
+      "label": "卷所有权",
+      "invariants": [
+        "同卷同时一个写进程"
+      ]
+    }
+  ],
+  "state_machines": [
+    {
+      "subject": "point",
+      "states": [
+        "unmarked",
+        "masked",
+        "passed"
+      ],
+      "transitions": [
+        "unmarked->masked",
+        "masked->passed",
+        "passed->masked",
+        "masked->unmarked",
+        "passed->unmarked"
+      ],
+      "invariants": [
+        "显式放行仅台架层"
+      ]
+    },
+    {
+      "subject": "pin",
+      "states": [
+        "active",
+        "released",
+        "expired"
+      ],
+      "transitions": [
+        "active->released",
+        "active->expired"
+      ],
+      "invariants": [
+        "释放或重开后旧令牌不可读取"
+      ]
+    },
+    {
+      "subject": "journal",
+      "states": [
+        "active",
+        "rotated",
+        "checkpointed"
+      ],
+      "transitions": [
+        "active->rotated",
+        "rotated->checkpointed"
+      ],
+      "invariants": [
+        "清单持久后才回收"
+      ]
+    },
+    {
+      "subject": "job",
+      "states": [
+        "queued",
+        "running",
+        "done",
+        "failed"
+      ],
+      "transitions": [
+        "queued->running",
+        "running->done",
+        "running->failed"
+      ],
+      "invariants": [
+        "同一时刻只有一个布局操作"
+      ]
+    },
+    {
+      "subject": "volume",
+      "states": [
+        "contended",
+        "open",
+        "blocked",
+        "closed"
+      ],
+      "transitions": [
+        "open->blocked",
+        "blocked->closed",
+        "open->closed"
+      ],
+      "invariants": [
+        "写入未确认后停收"
+      ]
+    }
+  ],
+  "capability_families": [
+    {
+      "family": "批量事务",
+      "occupied_by": [
+        "提交序号"
+      ],
+      "available": true
+    },
+    {
+      "family": "版本化与审计",
+      "occupied_by": [
+        "切面"
+      ],
+      "available": true
+    },
+    {
+      "family": "并发与锁",
+      "occupied_by": [
+        "卷占用"
+      ],
+      "available": true
+    },
+    {
+      "family": "恢复与回滚",
+      "occupied_by": [
+        "短尾修复"
+      ],
+      "available": true
+    },
+    {
+      "family": "空间边界",
+      "occupied_by": [
+        "窗口叠合"
+      ],
+      "available": true
+    },
+    {
+      "family": "存储格式兼容",
+      "occupied_by": [
+        "日志及清单"
+      ],
+      "available": true
+    }
+  ],
+  "extension_seams": [
+    {
+      "id": "geometry",
+      "anchor": "设备几何",
+      "entry": "POST detectors",
+      "distinct_outcome": "按设备族拒绝跨几何复用",
+      "mechanism": "policy_rules"
+    },
+    {
+      "id": "capacity",
+      "anchor": "多点事务",
+      "entry": "POST detectors/{device}/edits",
+      "distinct_outcome": "整面原子装载的预备输入",
+      "mechanism": "batch_transaction"
+    },
+    {
+      "id": "signature",
+      "anchor": "规范内容摘要",
+      "entry": "POST edits / GET receipts",
+      "distinct_outcome": "跨进程收据生命周期与客户端归属",
+      "mechanism": "versioning_audit"
+    },
+    {
+      "id": "request-collision",
+      "anchor": "请求号冲突",
+      "entry": "POST edits / GET receipts",
+      "distinct_outcome": "引入独立写入方的重投身份",
+      "mechanism": "policy_rules"
+    },
+    {
+      "id": "revision",
+      "anchor": "设备修订",
+      "entry": "POST edits",
+      "distinct_outcome": "验证针对坐标的前置修订",
+      "mechanism": "concurrency"
+    },
+    {
+      "id": "visible-source",
+      "anchor": "叠合来源",
+      "entry": "GET window / POST edits",
+      "distinct_outcome": "冻结两次切面的实际来源差分",
+      "mechanism": "lineage"
+    },
+    {
+      "id": "explicit-pass",
+      "anchor": "显式放行",
+      "entry": "POST edits / GET window",
+      "distinct_outcome": "发布批准窗消费明确区分放行和无标记",
+      "mechanism": "delete_removal"
+    },
+    {
+      "id": "bounds",
+      "anchor": "窗口裁界",
+      "entry": "GET window",
+      "distinct_outcome": "为稀疏遍历提供公开矩形边界",
+      "mechanism": "policy_rules"
+    },
+    {
+      "id": "pin-cap",
+      "anchor": "固定复核位",
+      "entry": "POST pins / DELETE pins",
+      "distinct_outcome": "跨启动有名留存视图与保有量",
+      "mechanism": "resource_lifecycle"
+    },
+    {
+      "id": "publish",
+      "anchor": "清单检查点",
+      "entry": "工作面发起刷段（flush）",
+      "distinct_outcome": "按持久位置向调用方证明已覆盖的提交",
+      "mechanism": "snapshot_consistency"
+    },
+    {
+      "id": "retention",
+      "anchor": "版本保留线",
+      "entry": "工作面发起压实（compact）",
+      "distinct_outcome": "接入复核用途的可持久保留边界",
+      "mechanism": "snapshot_consistency"
+    },
+    {
+      "id": "replay",
+      "anchor": "未检查点事务",
+      "entry": "服务启动 / GET volume",
+      "distinct_outcome": "从已读取卷状态交接有意义的启动就绪",
+      "mechanism": "recovery_rollback"
+    },
+    {
+      "id": "short-tail",
+      "anchor": "活动日志末帧",
+      "entry": "服务启动 / GET volume",
+      "distinct_outcome": "暴露可供运维判断的恢复证据",
+      "mechanism": "recovery_rollback"
+    },
+    {
+      "id": "checksum",
+      "anchor": "完整坏帧",
+      "entry": "服务启动",
+      "distinct_outcome": "按恢复拒绝原因交由运维处置",
+      "mechanism": "error_propagation"
+    },
+    {
+      "id": "single-owner",
+      "anchor": "卷写者归属",
+      "entry": "两个服务打开同一卷",
+      "distinct_outcome": "为接入层提供换班还是占用的可观察边界",
+      "mechanism": "authorization"
+    }
+  ],
+  "tension_points": [
+    {
+      "workflow_id": "register",
+      "description": "首次及重复登记时要求登记后的宽高稳定",
+      "observable_failure": "同编号冲突不会变更尺寸"
+    },
+    {
+      "workflow_id": "oversize",
+      "description": "达到批提交上界时要求整批可见或整体拒绝",
+      "observable_failure": "超限不提交部分内容"
+    },
+    {
+      "workflow_id": "receipt",
+      "description": "相同请求号换坐标顺序重投时要求同语义重投返回原序号",
+      "observable_failure": "同号不同内容冲突"
+    },
+    {
+      "workflow_id": "conflict",
+      "description": "两名编辑者基于同修订时要求旧批不能覆盖现行事实",
+      "observable_failure": "旧修订批次整体拒绝"
+    },
+    {
+      "workflow_id": "overlay",
+      "description": "上层遮点替换下层遮点时要求遮点位不变时来源仍改变",
+      "observable_failure": "错误叠合污染出厂来源"
+    },
+    {
+      "workflow_id": "withdraw",
+      "description": "台架标记存在及撤销时要求放行与删除的当前结果不同",
+      "observable_failure": "删除与显式放行不混同"
+    },
+    {
+      "workflow_id": "window",
+      "description": "相邻两个半开矩形时要求边界坐标只归一侧且固定 cut 不变",
+      "observable_failure": "越界请求返回输入错误"
+    },
+    {
+      "workflow_id": "pin",
+      "description": "打开 32 枚令牌及释放时要求令牌有独立生命周期与容量",
+      "observable_failure": "满位冲突、旧令牌拒绝"
+    },
+    {
+      "workflow_id": "flush",
+      "description": "活动内存切换到有序段时要求已覆盖日志仅在清单公布后过期",
+      "observable_failure": "持久发布失败停止新写"
+    },
+    {
+      "workflow_id": "compact",
+      "description": "旧切面存在及释放时要求已钉切面持续可见且可回收失效版本",
+      "observable_failure": "固定读图不可因回收而丢项"
+    },
+    {
+      "workflow_id": "reopen",
+      "description": "有段且后续有已确认日志时要求段与日志接缝连续重放",
+      "observable_failure": "旧进程令牌不能继续当作现行"
+    },
+    {
+      "workflow_id": "torn-tail",
+      "description": "检测到最后一代短帧时要求回收短字节不应用不完整事务",
+      "observable_failure": "短事务不能显现"
+    },
+    {
+      "workflow_id": "damaged",
+      "description": "内容完整而校验不符时要求保持原数据并拒绝开放",
+      "observable_failure": "保持卷字节并返回启动失败"
+    },
+    {
+      "workflow_id": "lease",
+      "description": "第二个进程争用同目录时要求现任不被替换且第二进程不对外就绪",
+      "observable_failure": "已有进程继续服务，后来的拒绝"
+    }
+  ],
+  "prompt_anchors": [
+    {
+      "id": "1-geometry",
+      "task_type": "功能开发",
+      "capability_family": "policy_rules",
+      "subject": "设备几何",
+      "state": "首次及重复登记",
+      "invariant": "登记后的宽高稳定",
+      "observable": "按设备族拒绝跨几何复用",
+      "primary_mechanism": "policy_rules",
+      "workflow_ids": [
+        "register"
+      ],
+      "source_anchors": [
+        "gridshade/devices.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/devices.py"
+        ],
+        "functions": [
+          "register"
+        ]
+      },
+      "extension_seam_id": "geometry"
+    },
+    {
+      "id": "2-geometry",
+      "task_type": "功能优化",
+      "capability_family": "policy_rules",
+      "subject": "设备几何",
+      "state": "首次及重复登记",
+      "invariant": "登记后的宽高稳定",
+      "observable": "重复编号不改写坐标系",
+      "primary_mechanism": "policy_rules",
+      "workflow_ids": [
+        "register"
+      ],
+      "source_anchors": [
+        "gridshade/devices.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/devices.py"
+        ],
+        "functions": [
+          "register"
+        ]
+      }
+    },
+    {
+      "id": "3-geometry",
+      "task_type": "依赖升级与迁移",
+      "capability_family": "policy_rules",
+      "subject": "设备几何",
+      "state": "首次及重复登记",
+      "invariant": "登记后的宽高稳定",
+      "observable": "保留旧卷的重复编号不改写坐标系",
+      "primary_mechanism": "policy_rules",
+      "workflow_ids": [
+        "register"
+      ],
+      "source_anchors": [
+        "gridshade/devices.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/devices.py"
+        ],
+        "functions": [
+          "register"
+        ]
+      }
+    },
+    {
+      "id": "4-geometry",
+      "task_type": "部署运维",
+      "capability_family": "policy_rules",
+      "subject": "设备几何",
+      "state": "首次及重复登记",
+      "invariant": "登记后的宽高稳定",
+      "observable": "值班操作可观测：重复编号不改写坐标系",
+      "primary_mechanism": "policy_rules",
+      "workflow_ids": [
+        "register"
+      ],
+      "source_anchors": [
+        "gridshade/devices.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/devices.py"
+        ],
+        "functions": [
+          "register"
+        ]
+      }
+    },
+    {
+      "id": "5-geometry",
+      "task_type": "质量保障",
+      "capability_family": "policy_rules",
+      "subject": "设备几何",
+      "state": "首次及重复登记",
+      "invariant": "登记后的宽高稳定",
+      "observable": "通过入口对照：重复编号不改写坐标系",
+      "primary_mechanism": "policy_rules",
+      "workflow_ids": [
+        "register"
+      ],
+      "source_anchors": [
+        "gridshade/devices.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/devices.py"
+        ],
+        "functions": [
+          "register"
+        ]
+      }
+    },
+    {
+      "id": "1-capacity",
+      "task_type": "功能开发",
+      "capability_family": "batch_transaction",
+      "subject": "多点事务",
+      "state": "达到批提交上界",
+      "invariant": "整批可见或整体拒绝",
+      "observable": "整面原子装载的预备输入",
+      "primary_mechanism": "batch_transaction",
+      "workflow_ids": [
+        "oversize"
+      ],
+      "source_anchors": [
+        "gridshade/edits.py",
+        "gridshade/submission.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/edits.py",
+          "gridshade/submission.py"
+        ],
+        "functions": [
+          "normalize",
+          "submit"
+        ]
+      },
+      "extension_seam_id": "capacity"
+    },
+    {
+      "id": "2-capacity",
+      "task_type": "功能优化",
+      "capability_family": "batch_transaction",
+      "subject": "多点事务",
+      "state": "达到批提交上界",
+      "invariant": "整批可见或整体拒绝",
+      "observable": "129 点整批拒绝且分两笔会暴露部分结果",
+      "primary_mechanism": "batch_transaction",
+      "workflow_ids": [
+        "oversize"
+      ],
+      "source_anchors": [
+        "gridshade/edits.py",
+        "gridshade/submission.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/edits.py",
+          "gridshade/submission.py"
+        ],
+        "functions": [
+          "normalize",
+          "submit"
+        ]
+      }
+    },
+    {
+      "id": "3-capacity",
+      "task_type": "依赖升级与迁移",
+      "capability_family": "batch_transaction",
+      "subject": "多点事务",
+      "state": "达到批提交上界",
+      "invariant": "整批可见或整体拒绝",
+      "observable": "保留旧卷的129 点整批拒绝且分两笔会暴露部分结果",
+      "primary_mechanism": "batch_transaction",
+      "workflow_ids": [
+        "oversize"
+      ],
+      "source_anchors": [
+        "gridshade/edits.py",
+        "gridshade/submission.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/edits.py",
+          "gridshade/submission.py"
+        ],
+        "functions": [
+          "normalize",
+          "submit"
+        ]
+      }
+    },
+    {
+      "id": "4-capacity",
+      "task_type": "部署运维",
+      "capability_family": "batch_transaction",
+      "subject": "多点事务",
+      "state": "达到批提交上界",
+      "invariant": "整批可见或整体拒绝",
+      "observable": "值班操作可观测：129 点整批拒绝且分两笔会暴露部分结果",
+      "primary_mechanism": "batch_transaction",
+      "workflow_ids": [
+        "oversize"
+      ],
+      "source_anchors": [
+        "gridshade/edits.py",
+        "gridshade/submission.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/edits.py",
+          "gridshade/submission.py"
+        ],
+        "functions": [
+          "normalize",
+          "submit"
+        ]
+      }
+    },
+    {
+      "id": "5-capacity",
+      "task_type": "质量保障",
+      "capability_family": "batch_transaction",
+      "subject": "多点事务",
+      "state": "达到批提交上界",
+      "invariant": "整批可见或整体拒绝",
+      "observable": "通过入口对照：129 点整批拒绝且分两笔会暴露部分结果",
+      "primary_mechanism": "batch_transaction",
+      "workflow_ids": [
+        "oversize"
+      ],
+      "source_anchors": [
+        "gridshade/edits.py",
+        "gridshade/submission.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/edits.py",
+          "gridshade/submission.py"
+        ],
+        "functions": [
+          "normalize",
+          "submit"
+        ]
+      }
+    },
+    {
+      "id": "1-signature",
+      "task_type": "功能开发",
+      "capability_family": "versioning_audit",
+      "subject": "规范内容摘要",
+      "state": "相同请求号换坐标顺序重投",
+      "invariant": "同语义重投返回原序号",
+      "observable": "跨进程收据生命周期与客户端归属",
+      "primary_mechanism": "versioning_audit",
+      "workflow_ids": [
+        "receipt"
+      ],
+      "source_anchors": [
+        "gridshade/receipts.py",
+        "gridshade/edits.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/receipts.py",
+          "gridshade/edits.py"
+        ],
+        "functions": [
+          "fingerprint",
+          "normalize"
+        ]
+      },
+      "extension_seam_id": "signature"
+    },
+    {
+      "id": "2-signature",
+      "task_type": "功能优化",
+      "capability_family": "versioning_audit",
+      "subject": "规范内容摘要",
+      "state": "相同请求号换坐标顺序重投",
+      "invariant": "同语义重投返回原序号",
+      "observable": "收据摘要与原次一致",
+      "primary_mechanism": "versioning_audit",
+      "workflow_ids": [
+        "receipt"
+      ],
+      "source_anchors": [
+        "gridshade/receipts.py",
+        "gridshade/edits.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/receipts.py",
+          "gridshade/edits.py"
+        ],
+        "functions": [
+          "fingerprint",
+          "normalize"
+        ]
+      }
+    },
+    {
+      "id": "3-signature",
+      "task_type": "依赖升级与迁移",
+      "capability_family": "versioning_audit",
+      "subject": "规范内容摘要",
+      "state": "相同请求号换坐标顺序重投",
+      "invariant": "同语义重投返回原序号",
+      "observable": "保留旧卷的收据摘要与原次一致",
+      "primary_mechanism": "versioning_audit",
+      "workflow_ids": [
+        "receipt"
+      ],
+      "source_anchors": [
+        "gridshade/receipts.py",
+        "gridshade/edits.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/receipts.py",
+          "gridshade/edits.py"
+        ],
+        "functions": [
+          "fingerprint",
+          "normalize"
+        ]
+      }
+    },
+    {
+      "id": "4-signature",
+      "task_type": "部署运维",
+      "capability_family": "versioning_audit",
+      "subject": "规范内容摘要",
+      "state": "相同请求号换坐标顺序重投",
+      "invariant": "同语义重投返回原序号",
+      "observable": "值班操作可观测：收据摘要与原次一致",
+      "primary_mechanism": "versioning_audit",
+      "workflow_ids": [
+        "receipt"
+      ],
+      "source_anchors": [
+        "gridshade/receipts.py",
+        "gridshade/edits.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/receipts.py",
+          "gridshade/edits.py"
+        ],
+        "functions": [
+          "fingerprint",
+          "normalize"
+        ]
+      }
+    },
+    {
+      "id": "5-signature",
+      "task_type": "质量保障",
+      "capability_family": "versioning_audit",
+      "subject": "规范内容摘要",
+      "state": "相同请求号换坐标顺序重投",
+      "invariant": "同语义重投返回原序号",
+      "observable": "通过入口对照：收据摘要与原次一致",
+      "primary_mechanism": "versioning_audit",
+      "workflow_ids": [
+        "receipt"
+      ],
+      "source_anchors": [
+        "gridshade/receipts.py",
+        "gridshade/edits.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/receipts.py",
+          "gridshade/edits.py"
+        ],
+        "functions": [
+          "fingerprint",
+          "normalize"
+        ]
+      }
+    },
+    {
+      "id": "1-request-collision",
+      "task_type": "功能开发",
+      "capability_family": "policy_rules",
+      "subject": "请求号冲突",
+      "state": "原号改内容",
+      "invariant": "旧收据有效且新内容不生效",
+      "observable": "引入独立写入方的重投身份",
+      "primary_mechanism": "policy_rules",
+      "workflow_ids": [
+        "receipt"
+      ],
+      "source_anchors": [
+        "gridshade/receipts.py",
+        "gridshade/submission.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/receipts.py",
+          "gridshade/submission.py"
+        ],
+        "functions": [
+          "retry",
+          "submit"
+        ]
+      },
+      "extension_seam_id": "request-collision"
+    },
+    {
+      "id": "2-request-collision",
+      "task_type": "功能优化",
+      "capability_family": "policy_rules",
+      "subject": "请求号冲突",
+      "state": "原号改内容",
+      "invariant": "旧收据有效且新内容不生效",
+      "observable": "查询原摘要和冲突响应",
+      "primary_mechanism": "policy_rules",
+      "workflow_ids": [
+        "receipt"
+      ],
+      "source_anchors": [
+        "gridshade/receipts.py",
+        "gridshade/submission.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/receipts.py",
+          "gridshade/submission.py"
+        ],
+        "functions": [
+          "retry",
+          "submit"
+        ]
+      }
+    },
+    {
+      "id": "3-request-collision",
+      "task_type": "依赖升级与迁移",
+      "capability_family": "policy_rules",
+      "subject": "请求号冲突",
+      "state": "原号改内容",
+      "invariant": "旧收据有效且新内容不生效",
+      "observable": "保留旧卷的查询原摘要和冲突响应",
+      "primary_mechanism": "policy_rules",
+      "workflow_ids": [
+        "receipt"
+      ],
+      "source_anchors": [
+        "gridshade/receipts.py",
+        "gridshade/submission.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/receipts.py",
+          "gridshade/submission.py"
+        ],
+        "functions": [
+          "retry",
+          "submit"
+        ]
+      }
+    },
+    {
+      "id": "4-request-collision",
+      "task_type": "部署运维",
+      "capability_family": "policy_rules",
+      "subject": "请求号冲突",
+      "state": "原号改内容",
+      "invariant": "旧收据有效且新内容不生效",
+      "observable": "值班操作可观测：查询原摘要和冲突响应",
+      "primary_mechanism": "policy_rules",
+      "workflow_ids": [
+        "receipt"
+      ],
+      "source_anchors": [
+        "gridshade/receipts.py",
+        "gridshade/submission.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/receipts.py",
+          "gridshade/submission.py"
+        ],
+        "functions": [
+          "retry",
+          "submit"
+        ]
+      }
+    },
+    {
+      "id": "5-request-collision",
+      "task_type": "质量保障",
+      "capability_family": "policy_rules",
+      "subject": "请求号冲突",
+      "state": "原号改内容",
+      "invariant": "旧收据有效且新内容不生效",
+      "observable": "通过入口对照：查询原摘要和冲突响应",
+      "primary_mechanism": "policy_rules",
+      "workflow_ids": [
+        "receipt"
+      ],
+      "source_anchors": [
+        "gridshade/receipts.py",
+        "gridshade/submission.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/receipts.py",
+          "gridshade/submission.py"
+        ],
+        "functions": [
+          "retry",
+          "submit"
+        ]
+      }
+    },
+    {
+      "id": "1-revision",
+      "task_type": "功能开发",
+      "capability_family": "concurrency",
+      "subject": "设备修订",
+      "state": "两名编辑者基于同修订",
+      "invariant": "旧批不能覆盖现行事实",
+      "observable": "验证针对坐标的前置修订",
+      "primary_mechanism": "concurrency",
+      "workflow_ids": [
+        "conflict"
+      ],
+      "source_anchors": [
+        "gridshade/submission.py",
+        "gridshade/engine.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/submission.py",
+          "gridshade/engine.py"
+        ],
+        "functions": [
+          "submit",
+          "write"
+        ]
+      },
+      "extension_seam_id": "revision"
+    },
+    {
+      "id": "2-revision",
+      "task_type": "功能优化",
+      "capability_family": "concurrency",
+      "subject": "设备修订",
+      "state": "两名编辑者基于同修订",
+      "invariant": "旧批不能覆盖现行事实",
+      "observable": "并发两笔只确认一笔且新 cut 可读",
+      "primary_mechanism": "concurrency",
+      "workflow_ids": [
+        "conflict"
+      ],
+      "source_anchors": [
+        "gridshade/submission.py",
+        "gridshade/engine.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/submission.py",
+          "gridshade/engine.py"
+        ],
+        "functions": [
+          "submit",
+          "write"
+        ]
+      }
+    },
+    {
+      "id": "3-revision",
+      "task_type": "依赖升级与迁移",
+      "capability_family": "concurrency",
+      "subject": "设备修订",
+      "state": "两名编辑者基于同修订",
+      "invariant": "旧批不能覆盖现行事实",
+      "observable": "保留旧卷的并发两笔只确认一笔且新 cut 可读",
+      "primary_mechanism": "concurrency",
+      "workflow_ids": [
+        "conflict"
+      ],
+      "source_anchors": [
+        "gridshade/submission.py",
+        "gridshade/engine.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/submission.py",
+          "gridshade/engine.py"
+        ],
+        "functions": [
+          "submit",
+          "write"
+        ]
+      }
+    },
+    {
+      "id": "4-revision",
+      "task_type": "部署运维",
+      "capability_family": "concurrency",
+      "subject": "设备修订",
+      "state": "两名编辑者基于同修订",
+      "invariant": "旧批不能覆盖现行事实",
+      "observable": "值班操作可观测：并发两笔只确认一笔且新 cut 可读",
+      "primary_mechanism": "concurrency",
+      "workflow_ids": [
+        "conflict"
+      ],
+      "source_anchors": [
+        "gridshade/submission.py",
+        "gridshade/engine.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/submission.py",
+          "gridshade/engine.py"
+        ],
+        "functions": [
+          "submit",
+          "write"
+        ]
+      }
+    },
+    {
+      "id": "5-revision",
+      "task_type": "质量保障",
+      "capability_family": "concurrency",
+      "subject": "设备修订",
+      "state": "两名编辑者基于同修订",
+      "invariant": "旧批不能覆盖现行事实",
+      "observable": "通过入口对照：并发两笔只确认一笔且新 cut 可读",
+      "primary_mechanism": "concurrency",
+      "workflow_ids": [
+        "conflict"
+      ],
+      "source_anchors": [
+        "gridshade/submission.py",
+        "gridshade/engine.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/submission.py",
+          "gridshade/engine.py"
+        ],
+        "functions": [
+          "submit",
+          "write"
+        ]
+      }
+    },
+    {
+      "id": "1-visible-source",
+      "task_type": "功能开发",
+      "capability_family": "lineage",
+      "subject": "叠合来源",
+      "state": "上层遮点替换下层遮点",
+      "invariant": "遮点位不变时来源仍改变",
+      "observable": "冻结两次切面的实际来源差分",
+      "primary_mechanism": "lineage",
+      "workflow_ids": [
+        "overlay"
+      ],
+      "source_anchors": [
+        "gridshade/composite.py",
+        "gridshade/view.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/composite.py",
+          "gridshade/view.py"
+        ],
+        "functions": [
+          "inspect",
+          "matching"
+        ]
+      },
+      "extension_seam_id": "visible-source"
+    },
+    {
+      "id": "2-visible-source",
+      "task_type": "功能优化",
+      "capability_family": "lineage",
+      "subject": "叠合来源",
+      "state": "上层遮点替换下层遮点",
+      "invariant": "遮点位不变时来源仍改变",
+      "observable": "读取两份切面中的层与原因",
+      "primary_mechanism": "lineage",
+      "workflow_ids": [
+        "overlay"
+      ],
+      "source_anchors": [
+        "gridshade/composite.py",
+        "gridshade/view.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/composite.py",
+          "gridshade/view.py"
+        ],
+        "functions": [
+          "inspect",
+          "matching"
+        ]
+      }
+    },
+    {
+      "id": "3-visible-source",
+      "task_type": "依赖升级与迁移",
+      "capability_family": "lineage",
+      "subject": "叠合来源",
+      "state": "上层遮点替换下层遮点",
+      "invariant": "遮点位不变时来源仍改变",
+      "observable": "保留旧卷的读取两份切面中的层与原因",
+      "primary_mechanism": "lineage",
+      "workflow_ids": [
+        "overlay"
+      ],
+      "source_anchors": [
+        "gridshade/composite.py",
+        "gridshade/view.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/composite.py",
+          "gridshade/view.py"
+        ],
+        "functions": [
+          "inspect",
+          "matching"
+        ]
+      }
+    },
+    {
+      "id": "4-visible-source",
+      "task_type": "部署运维",
+      "capability_family": "lineage",
+      "subject": "叠合来源",
+      "state": "上层遮点替换下层遮点",
+      "invariant": "遮点位不变时来源仍改变",
+      "observable": "值班操作可观测：读取两份切面中的层与原因",
+      "primary_mechanism": "lineage",
+      "workflow_ids": [
+        "overlay"
+      ],
+      "source_anchors": [
+        "gridshade/composite.py",
+        "gridshade/view.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/composite.py",
+          "gridshade/view.py"
+        ],
+        "functions": [
+          "inspect",
+          "matching"
+        ]
+      }
+    },
+    {
+      "id": "5-visible-source",
+      "task_type": "质量保障",
+      "capability_family": "lineage",
+      "subject": "叠合来源",
+      "state": "上层遮点替换下层遮点",
+      "invariant": "遮点位不变时来源仍改变",
+      "observable": "通过入口对照：读取两份切面中的层与原因",
+      "primary_mechanism": "lineage",
+      "workflow_ids": [
+        "overlay"
+      ],
+      "source_anchors": [
+        "gridshade/composite.py",
+        "gridshade/view.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/composite.py",
+          "gridshade/view.py"
+        ],
+        "functions": [
+          "inspect",
+          "matching"
+        ]
+      }
+    },
+    {
+      "id": "1-explicit-pass",
+      "task_type": "功能开发",
+      "capability_family": "delete_removal",
+      "subject": "显式放行",
+      "state": "台架标记存在及撤销",
+      "invariant": "放行与删除的当前结果不同",
+      "observable": "发布批准窗消费明确区分放行和无标记",
+      "primary_mechanism": "delete_removal",
+      "workflow_ids": [
+        "withdraw"
+      ],
+      "source_anchors": [
+        "gridshade/composite.py",
+        "gridshade/edits.py",
+        "gridshade/keys.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/composite.py",
+          "gridshade/edits.py",
+          "gridshade/keys.py"
+        ],
+        "functions": [
+          "inspect",
+          "normalize",
+          "point_key"
+        ]
+      },
+      "extension_seam_id": "explicit-pass"
+    },
+    {
+      "id": "2-explicit-pass",
+      "task_type": "功能优化",
+      "capability_family": "delete_removal",
+      "subject": "显式放行",
+      "state": "台架标记存在及撤销",
+      "invariant": "放行与删除的当前结果不同",
+      "observable": "撤销后被遮蔽的出厂点出现",
+      "primary_mechanism": "delete_removal",
+      "workflow_ids": [
+        "withdraw"
+      ],
+      "source_anchors": [
+        "gridshade/composite.py",
+        "gridshade/edits.py",
+        "gridshade/keys.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/composite.py",
+          "gridshade/edits.py",
+          "gridshade/keys.py"
+        ],
+        "functions": [
+          "inspect",
+          "normalize",
+          "point_key"
+        ]
+      }
+    },
+    {
+      "id": "3-explicit-pass",
+      "task_type": "依赖升级与迁移",
+      "capability_family": "delete_removal",
+      "subject": "显式放行",
+      "state": "台架标记存在及撤销",
+      "invariant": "放行与删除的当前结果不同",
+      "observable": "保留旧卷的撤销后被遮蔽的出厂点出现",
+      "primary_mechanism": "delete_removal",
+      "workflow_ids": [
+        "withdraw"
+      ],
+      "source_anchors": [
+        "gridshade/composite.py",
+        "gridshade/edits.py",
+        "gridshade/keys.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/composite.py",
+          "gridshade/edits.py",
+          "gridshade/keys.py"
+        ],
+        "functions": [
+          "inspect",
+          "normalize",
+          "point_key"
+        ]
+      }
+    },
+    {
+      "id": "4-explicit-pass",
+      "task_type": "部署运维",
+      "capability_family": "delete_removal",
+      "subject": "显式放行",
+      "state": "台架标记存在及撤销",
+      "invariant": "放行与删除的当前结果不同",
+      "observable": "值班操作可观测：撤销后被遮蔽的出厂点出现",
+      "primary_mechanism": "delete_removal",
+      "workflow_ids": [
+        "withdraw"
+      ],
+      "source_anchors": [
+        "gridshade/composite.py",
+        "gridshade/edits.py",
+        "gridshade/keys.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/composite.py",
+          "gridshade/edits.py",
+          "gridshade/keys.py"
+        ],
+        "functions": [
+          "inspect",
+          "normalize",
+          "point_key"
+        ]
+      }
+    },
+    {
+      "id": "5-explicit-pass",
+      "task_type": "质量保障",
+      "capability_family": "delete_removal",
+      "subject": "显式放行",
+      "state": "台架标记存在及撤销",
+      "invariant": "放行与删除的当前结果不同",
+      "observable": "通过入口对照：撤销后被遮蔽的出厂点出现",
+      "primary_mechanism": "delete_removal",
+      "workflow_ids": [
+        "withdraw"
+      ],
+      "source_anchors": [
+        "gridshade/composite.py",
+        "gridshade/edits.py",
+        "gridshade/keys.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/composite.py",
+          "gridshade/edits.py",
+          "gridshade/keys.py"
+        ],
+        "functions": [
+          "inspect",
+          "normalize",
+          "point_key"
+        ]
+      }
+    },
+    {
+      "id": "1-bounds",
+      "task_type": "功能开发",
+      "capability_family": "policy_rules",
+      "subject": "窗口裁界",
+      "state": "相邻两个半开矩形",
+      "invariant": "边界坐标只归一侧且固定 cut 不变",
+      "observable": "为稀疏遍历提供公开矩形边界",
+      "primary_mechanism": "policy_rules",
+      "workflow_ids": [
+        "window"
+      ],
+      "source_anchors": [
+        "gridshade/window.py",
+        "gridshade/composite.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/window.py",
+          "gridshade/composite.py"
+        ],
+        "functions": [
+          "contains",
+          "inspect"
+        ]
+      },
+      "extension_seam_id": "bounds"
+    },
+    {
+      "id": "2-bounds",
+      "task_type": "功能优化",
+      "capability_family": "policy_rules",
+      "subject": "窗口裁界",
+      "state": "相邻两个半开矩形",
+      "invariant": "边界坐标只归一侧且固定 cut 不变",
+      "observable": "两个矩形无重复坐标且越界拒绝",
+      "primary_mechanism": "policy_rules",
+      "workflow_ids": [
+        "window"
+      ],
+      "source_anchors": [
+        "gridshade/window.py",
+        "gridshade/composite.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/window.py",
+          "gridshade/composite.py"
+        ],
+        "functions": [
+          "contains",
+          "inspect"
+        ]
+      }
+    },
+    {
+      "id": "3-bounds",
+      "task_type": "依赖升级与迁移",
+      "capability_family": "policy_rules",
+      "subject": "窗口裁界",
+      "state": "相邻两个半开矩形",
+      "invariant": "边界坐标只归一侧且固定 cut 不变",
+      "observable": "保留旧卷的两个矩形无重复坐标且越界拒绝",
+      "primary_mechanism": "policy_rules",
+      "workflow_ids": [
+        "window"
+      ],
+      "source_anchors": [
+        "gridshade/window.py",
+        "gridshade/composite.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/window.py",
+          "gridshade/composite.py"
+        ],
+        "functions": [
+          "contains",
+          "inspect"
+        ]
+      }
+    },
+    {
+      "id": "4-bounds",
+      "task_type": "部署运维",
+      "capability_family": "policy_rules",
+      "subject": "窗口裁界",
+      "state": "相邻两个半开矩形",
+      "invariant": "边界坐标只归一侧且固定 cut 不变",
+      "observable": "值班操作可观测：两个矩形无重复坐标且越界拒绝",
+      "primary_mechanism": "policy_rules",
+      "workflow_ids": [
+        "window"
+      ],
+      "source_anchors": [
+        "gridshade/window.py",
+        "gridshade/composite.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/window.py",
+          "gridshade/composite.py"
+        ],
+        "functions": [
+          "contains",
+          "inspect"
+        ]
+      }
+    },
+    {
+      "id": "5-bounds",
+      "task_type": "质量保障",
+      "capability_family": "policy_rules",
+      "subject": "窗口裁界",
+      "state": "相邻两个半开矩形",
+      "invariant": "边界坐标只归一侧且固定 cut 不变",
+      "observable": "通过入口对照：两个矩形无重复坐标且越界拒绝",
+      "primary_mechanism": "policy_rules",
+      "workflow_ids": [
+        "window"
+      ],
+      "source_anchors": [
+        "gridshade/window.py",
+        "gridshade/composite.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/window.py",
+          "gridshade/composite.py"
+        ],
+        "functions": [
+          "contains",
+          "inspect"
+        ]
+      }
+    },
+    {
+      "id": "1-pin-cap",
+      "task_type": "功能开发",
+      "capability_family": "resource_lifecycle",
+      "subject": "固定复核位",
+      "state": "打开 32 枚令牌及释放",
+      "invariant": "令牌有独立生命周期与容量",
+      "observable": "跨启动有名留存视图与保有量",
+      "primary_mechanism": "resource_lifecycle",
+      "workflow_ids": [
+        "pin"
+      ],
+      "source_anchors": [
+        "gridshade/pins.py",
+        "gridshade/pins.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/pins.py",
+          "gridshade/pins.py"
+        ],
+        "functions": [
+          "open",
+          "release"
+        ]
+      },
+      "extension_seam_id": "pin-cap"
+    },
+    {
+      "id": "2-pin-cap",
+      "task_type": "功能优化",
+      "capability_family": "resource_lifecycle",
+      "subject": "固定复核位",
+      "state": "打开 32 枚令牌及释放",
+      "invariant": "令牌有独立生命周期与容量",
+      "observable": "满位冲突及释放后可重新固定",
+      "primary_mechanism": "resource_lifecycle",
+      "workflow_ids": [
+        "pin"
+      ],
+      "source_anchors": [
+        "gridshade/pins.py",
+        "gridshade/pins.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/pins.py",
+          "gridshade/pins.py"
+        ],
+        "functions": [
+          "open",
+          "release"
+        ]
+      }
+    },
+    {
+      "id": "3-pin-cap",
+      "task_type": "依赖升级与迁移",
+      "capability_family": "resource_lifecycle",
+      "subject": "固定复核位",
+      "state": "打开 32 枚令牌及释放",
+      "invariant": "令牌有独立生命周期与容量",
+      "observable": "保留旧卷的满位冲突及释放后可重新固定",
+      "primary_mechanism": "resource_lifecycle",
+      "workflow_ids": [
+        "pin"
+      ],
+      "source_anchors": [
+        "gridshade/pins.py",
+        "gridshade/pins.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/pins.py",
+          "gridshade/pins.py"
+        ],
+        "functions": [
+          "open",
+          "release"
+        ]
+      }
+    },
+    {
+      "id": "4-pin-cap",
+      "task_type": "部署运维",
+      "capability_family": "resource_lifecycle",
+      "subject": "固定复核位",
+      "state": "打开 32 枚令牌及释放",
+      "invariant": "令牌有独立生命周期与容量",
+      "observable": "值班操作可观测：满位冲突及释放后可重新固定",
+      "primary_mechanism": "resource_lifecycle",
+      "workflow_ids": [
+        "pin"
+      ],
+      "source_anchors": [
+        "gridshade/pins.py",
+        "gridshade/pins.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/pins.py",
+          "gridshade/pins.py"
+        ],
+        "functions": [
+          "open",
+          "release"
+        ]
+      }
+    },
+    {
+      "id": "5-pin-cap",
+      "task_type": "质量保障",
+      "capability_family": "resource_lifecycle",
+      "subject": "固定复核位",
+      "state": "打开 32 枚令牌及释放",
+      "invariant": "令牌有独立生命周期与容量",
+      "observable": "通过入口对照：满位冲突及释放后可重新固定",
+      "primary_mechanism": "resource_lifecycle",
+      "workflow_ids": [
+        "pin"
+      ],
+      "source_anchors": [
+        "gridshade/pins.py",
+        "gridshade/pins.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/pins.py",
+          "gridshade/pins.py"
+        ],
+        "functions": [
+          "open",
+          "release"
+        ]
+      }
+    },
+    {
+      "id": "1-publish",
+      "task_type": "功能开发",
+      "capability_family": "snapshot_consistency",
+      "subject": "清单检查点",
+      "state": "活动内存切换到有序段",
+      "invariant": "已覆盖日志仅在清单公布后过期",
+      "observable": "按持久位置向调用方证明已覆盖的提交",
+      "primary_mechanism": "snapshot_consistency",
+      "workflow_ids": [
+        "flush"
+      ],
+      "source_anchors": [
+        "gridshade/layout.py",
+        "gridshade/manifest.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/layout.py",
+          "gridshade/manifest.py"
+        ],
+        "functions": [
+          "flush",
+          "publish"
+        ]
+      },
+      "extension_seam_id": "publish"
+    },
+    {
+      "id": "2-publish",
+      "task_type": "功能优化",
+      "capability_family": "snapshot_consistency",
+      "subject": "清单检查点",
+      "state": "活动内存切换到有序段",
+      "invariant": "已覆盖日志仅在清单公布后过期",
+      "observable": "同一固定图跨刷段保持一致",
+      "primary_mechanism": "snapshot_consistency",
+      "workflow_ids": [
+        "flush"
+      ],
+      "source_anchors": [
+        "gridshade/layout.py",
+        "gridshade/manifest.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/layout.py",
+          "gridshade/manifest.py"
+        ],
+        "functions": [
+          "flush",
+          "publish"
+        ]
+      }
+    },
+    {
+      "id": "3-publish",
+      "task_type": "依赖升级与迁移",
+      "capability_family": "snapshot_consistency",
+      "subject": "清单检查点",
+      "state": "活动内存切换到有序段",
+      "invariant": "已覆盖日志仅在清单公布后过期",
+      "observable": "保留旧卷的同一固定图跨刷段保持一致",
+      "primary_mechanism": "snapshot_consistency",
+      "workflow_ids": [
+        "flush"
+      ],
+      "source_anchors": [
+        "gridshade/layout.py",
+        "gridshade/manifest.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/layout.py",
+          "gridshade/manifest.py"
+        ],
+        "functions": [
+          "flush",
+          "publish"
+        ]
+      }
+    },
+    {
+      "id": "4-publish",
+      "task_type": "部署运维",
+      "capability_family": "snapshot_consistency",
+      "subject": "清单检查点",
+      "state": "活动内存切换到有序段",
+      "invariant": "已覆盖日志仅在清单公布后过期",
+      "observable": "值班操作可观测：同一固定图跨刷段保持一致",
+      "primary_mechanism": "snapshot_consistency",
+      "workflow_ids": [
+        "flush"
+      ],
+      "source_anchors": [
+        "gridshade/layout.py",
+        "gridshade/manifest.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/layout.py",
+          "gridshade/manifest.py"
+        ],
+        "functions": [
+          "flush",
+          "publish"
+        ]
+      }
+    },
+    {
+      "id": "5-publish",
+      "task_type": "质量保障",
+      "capability_family": "snapshot_consistency",
+      "subject": "清单检查点",
+      "state": "活动内存切换到有序段",
+      "invariant": "已覆盖日志仅在清单公布后过期",
+      "observable": "通过入口对照：同一固定图跨刷段保持一致",
+      "primary_mechanism": "snapshot_consistency",
+      "workflow_ids": [
+        "flush"
+      ],
+      "source_anchors": [
+        "gridshade/layout.py",
+        "gridshade/manifest.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/layout.py",
+          "gridshade/manifest.py"
+        ],
+        "functions": [
+          "flush",
+          "publish"
+        ]
+      }
+    },
+    {
+      "id": "1-retention",
+      "task_type": "功能开发",
+      "capability_family": "snapshot_consistency",
+      "subject": "版本保留线",
+      "state": "旧切面存在及释放",
+      "invariant": "已钉切面持续可见且可回收失效版本",
+      "observable": "接入复核用途的可持久保留边界",
+      "primary_mechanism": "snapshot_consistency",
+      "workflow_ids": [
+        "compact"
+      ],
+      "source_anchors": [
+        "gridshade/layout.py",
+        "gridshade/merge.py",
+        "gridshade/pins.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/layout.py",
+          "gridshade/merge.py",
+          "gridshade/pins.py"
+        ],
+        "functions": [
+          "compact",
+          "compact_rows",
+          "horizon"
+        ]
+      },
+      "extension_seam_id": "retention"
+    },
+    {
+      "id": "2-retention",
+      "task_type": "功能优化",
+      "capability_family": "snapshot_consistency",
+      "subject": "版本保留线",
+      "state": "旧切面存在及释放",
+      "invariant": "已钉切面持续可见且可回收失效版本",
+      "observable": "旧图等同而回收计数随保留条件变化",
+      "primary_mechanism": "snapshot_consistency",
+      "workflow_ids": [
+        "compact"
+      ],
+      "source_anchors": [
+        "gridshade/layout.py",
+        "gridshade/merge.py",
+        "gridshade/pins.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/layout.py",
+          "gridshade/merge.py",
+          "gridshade/pins.py"
+        ],
+        "functions": [
+          "compact",
+          "compact_rows",
+          "horizon"
+        ]
+      }
+    },
+    {
+      "id": "3-retention",
+      "task_type": "依赖升级与迁移",
+      "capability_family": "snapshot_consistency",
+      "subject": "版本保留线",
+      "state": "旧切面存在及释放",
+      "invariant": "已钉切面持续可见且可回收失效版本",
+      "observable": "保留旧卷的旧图等同而回收计数随保留条件变化",
+      "primary_mechanism": "snapshot_consistency",
+      "workflow_ids": [
+        "compact"
+      ],
+      "source_anchors": [
+        "gridshade/layout.py",
+        "gridshade/merge.py",
+        "gridshade/pins.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/layout.py",
+          "gridshade/merge.py",
+          "gridshade/pins.py"
+        ],
+        "functions": [
+          "compact",
+          "compact_rows",
+          "horizon"
+        ]
+      }
+    },
+    {
+      "id": "4-retention",
+      "task_type": "部署运维",
+      "capability_family": "snapshot_consistency",
+      "subject": "版本保留线",
+      "state": "旧切面存在及释放",
+      "invariant": "已钉切面持续可见且可回收失效版本",
+      "observable": "值班操作可观测：旧图等同而回收计数随保留条件变化",
+      "primary_mechanism": "snapshot_consistency",
+      "workflow_ids": [
+        "compact"
+      ],
+      "source_anchors": [
+        "gridshade/layout.py",
+        "gridshade/merge.py",
+        "gridshade/pins.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/layout.py",
+          "gridshade/merge.py",
+          "gridshade/pins.py"
+        ],
+        "functions": [
+          "compact",
+          "compact_rows",
+          "horizon"
+        ]
+      }
+    },
+    {
+      "id": "5-retention",
+      "task_type": "质量保障",
+      "capability_family": "snapshot_consistency",
+      "subject": "版本保留线",
+      "state": "旧切面存在及释放",
+      "invariant": "已钉切面持续可见且可回收失效版本",
+      "observable": "通过入口对照：旧图等同而回收计数随保留条件变化",
+      "primary_mechanism": "snapshot_consistency",
+      "workflow_ids": [
+        "compact"
+      ],
+      "source_anchors": [
+        "gridshade/layout.py",
+        "gridshade/merge.py",
+        "gridshade/pins.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/layout.py",
+          "gridshade/merge.py",
+          "gridshade/pins.py"
+        ],
+        "functions": [
+          "compact",
+          "compact_rows",
+          "horizon"
+        ]
+      }
+    },
+    {
+      "id": "1-replay",
+      "task_type": "功能开发",
+      "capability_family": "recovery_rollback",
+      "subject": "未检查点事务",
+      "state": "有段且后续有已确认日志",
+      "invariant": "段与日志接缝连续重放",
+      "observable": "从已读取卷状态交接有意义的启动就绪",
+      "primary_mechanism": "recovery_rollback",
+      "workflow_ids": [
+        "reopen"
+      ],
+      "source_anchors": [
+        "gridshade/recovery.py",
+        "gridshade/engine.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/recovery.py",
+          "gridshade/engine.py"
+        ],
+        "functions": [
+          "open_volume",
+          "status"
+        ]
+      },
+      "extension_seam_id": "replay"
+    },
+    {
+      "id": "2-replay",
+      "task_type": "功能优化",
+      "capability_family": "recovery_rollback",
+      "subject": "未检查点事务",
+      "state": "有段且后续有已确认日志",
+      "invariant": "段与日志接缝连续重放",
+      "observable": "新旧层与确认收据在两次重开匹配",
+      "primary_mechanism": "recovery_rollback",
+      "workflow_ids": [
+        "reopen"
+      ],
+      "source_anchors": [
+        "gridshade/recovery.py",
+        "gridshade/engine.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/recovery.py",
+          "gridshade/engine.py"
+        ],
+        "functions": [
+          "open_volume",
+          "status"
+        ]
+      }
+    },
+    {
+      "id": "3-replay",
+      "task_type": "依赖升级与迁移",
+      "capability_family": "recovery_rollback",
+      "subject": "未检查点事务",
+      "state": "有段且后续有已确认日志",
+      "invariant": "段与日志接缝连续重放",
+      "observable": "保留旧卷的新旧层与确认收据在两次重开匹配",
+      "primary_mechanism": "recovery_rollback",
+      "workflow_ids": [
+        "reopen"
+      ],
+      "source_anchors": [
+        "gridshade/recovery.py",
+        "gridshade/engine.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/recovery.py",
+          "gridshade/engine.py"
+        ],
+        "functions": [
+          "open_volume",
+          "status"
+        ]
+      }
+    },
+    {
+      "id": "4-replay",
+      "task_type": "部署运维",
+      "capability_family": "recovery_rollback",
+      "subject": "未检查点事务",
+      "state": "有段且后续有已确认日志",
+      "invariant": "段与日志接缝连续重放",
+      "observable": "值班操作可观测：新旧层与确认收据在两次重开匹配",
+      "primary_mechanism": "recovery_rollback",
+      "workflow_ids": [
+        "reopen"
+      ],
+      "source_anchors": [
+        "gridshade/recovery.py",
+        "gridshade/engine.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/recovery.py",
+          "gridshade/engine.py"
+        ],
+        "functions": [
+          "open_volume",
+          "status"
+        ]
+      }
+    },
+    {
+      "id": "5-replay",
+      "task_type": "质量保障",
+      "capability_family": "recovery_rollback",
+      "subject": "未检查点事务",
+      "state": "有段且后续有已确认日志",
+      "invariant": "段与日志接缝连续重放",
+      "observable": "通过入口对照：新旧层与确认收据在两次重开匹配",
+      "primary_mechanism": "recovery_rollback",
+      "workflow_ids": [
+        "reopen"
+      ],
+      "source_anchors": [
+        "gridshade/recovery.py",
+        "gridshade/engine.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/recovery.py",
+          "gridshade/engine.py"
+        ],
+        "functions": [
+          "open_volume",
+          "status"
+        ]
+      }
+    },
+    {
+      "id": "1-short-tail",
+      "task_type": "功能开发",
+      "capability_family": "recovery_rollback",
+      "subject": "活动日志末帧",
+      "state": "检测到最后一代短帧",
+      "invariant": "回收短字节不应用不完整事务",
+      "observable": "暴露可供运维判断的恢复证据",
+      "primary_mechanism": "recovery_rollback",
+      "workflow_ids": [
+        "torn-tail"
+      ],
+      "source_anchors": [
+        "gridshade/frames.py",
+        "gridshade/journal.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/frames.py",
+          "gridshade/journal.py"
+        ],
+        "functions": [
+          "transactions",
+          "truncate_tail"
+        ]
+      },
+      "extension_seam_id": "short-tail"
+    },
+    {
+      "id": "2-short-tail",
+      "task_type": "功能优化",
+      "capability_family": "recovery_rollback",
+      "subject": "活动日志末帧",
+      "state": "检测到最后一代短帧",
+      "invariant": "回收短字节不应用不完整事务",
+      "observable": "第一次裁尾 14 字节而第二次为 0",
+      "primary_mechanism": "recovery_rollback",
+      "workflow_ids": [
+        "torn-tail"
+      ],
+      "source_anchors": [
+        "gridshade/frames.py",
+        "gridshade/journal.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/frames.py",
+          "gridshade/journal.py"
+        ],
+        "functions": [
+          "transactions",
+          "truncate_tail"
+        ]
+      }
+    },
+    {
+      "id": "3-short-tail",
+      "task_type": "依赖升级与迁移",
+      "capability_family": "recovery_rollback",
+      "subject": "活动日志末帧",
+      "state": "检测到最后一代短帧",
+      "invariant": "回收短字节不应用不完整事务",
+      "observable": "保留旧卷的第一次裁尾 14 字节而第二次为 0",
+      "primary_mechanism": "recovery_rollback",
+      "workflow_ids": [
+        "torn-tail"
+      ],
+      "source_anchors": [
+        "gridshade/frames.py",
+        "gridshade/journal.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/frames.py",
+          "gridshade/journal.py"
+        ],
+        "functions": [
+          "transactions",
+          "truncate_tail"
+        ]
+      }
+    },
+    {
+      "id": "4-short-tail",
+      "task_type": "部署运维",
+      "capability_family": "recovery_rollback",
+      "subject": "活动日志末帧",
+      "state": "检测到最后一代短帧",
+      "invariant": "回收短字节不应用不完整事务",
+      "observable": "值班操作可观测：第一次裁尾 14 字节而第二次为 0",
+      "primary_mechanism": "recovery_rollback",
+      "workflow_ids": [
+        "torn-tail"
+      ],
+      "source_anchors": [
+        "gridshade/frames.py",
+        "gridshade/journal.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/frames.py",
+          "gridshade/journal.py"
+        ],
+        "functions": [
+          "transactions",
+          "truncate_tail"
+        ]
+      }
+    },
+    {
+      "id": "5-short-tail",
+      "task_type": "质量保障",
+      "capability_family": "recovery_rollback",
+      "subject": "活动日志末帧",
+      "state": "检测到最后一代短帧",
+      "invariant": "回收短字节不应用不完整事务",
+      "observable": "通过入口对照：第一次裁尾 14 字节而第二次为 0",
+      "primary_mechanism": "recovery_rollback",
+      "workflow_ids": [
+        "torn-tail"
+      ],
+      "source_anchors": [
+        "gridshade/frames.py",
+        "gridshade/journal.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/frames.py",
+          "gridshade/journal.py"
+        ],
+        "functions": [
+          "transactions",
+          "truncate_tail"
+        ]
+      }
+    },
+    {
+      "id": "1-checksum",
+      "task_type": "功能开发",
+      "capability_family": "error_propagation",
+      "subject": "完整坏帧",
+      "state": "内容完整而校验不符",
+      "invariant": "保持原数据并拒绝开放",
+      "observable": "按恢复拒绝原因交由运维处置",
+      "primary_mechanism": "error_propagation",
+      "workflow_ids": [
+        "damaged"
+      ],
+      "source_anchors": [
+        "gridshade/frames.py",
+        "gridshade/recovery.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/frames.py",
+          "gridshade/recovery.py"
+        ],
+        "functions": [
+          "transactions",
+          "open_volume"
+        ]
+      },
+      "extension_seam_id": "checksum"
+    },
+    {
+      "id": "2-checksum",
+      "task_type": "功能优化",
+      "capability_family": "error_propagation",
+      "subject": "完整坏帧",
+      "state": "内容完整而校验不符",
+      "invariant": "保持原数据并拒绝开放",
+      "observable": "完整帧损坏不走裁尾分支",
+      "primary_mechanism": "error_propagation",
+      "workflow_ids": [
+        "damaged"
+      ],
+      "source_anchors": [
+        "gridshade/frames.py",
+        "gridshade/recovery.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/frames.py",
+          "gridshade/recovery.py"
+        ],
+        "functions": [
+          "transactions",
+          "open_volume"
+        ]
+      }
+    },
+    {
+      "id": "3-checksum",
+      "task_type": "依赖升级与迁移",
+      "capability_family": "error_propagation",
+      "subject": "完整坏帧",
+      "state": "内容完整而校验不符",
+      "invariant": "保持原数据并拒绝开放",
+      "observable": "保留旧卷的完整帧损坏不走裁尾分支",
+      "primary_mechanism": "error_propagation",
+      "workflow_ids": [
+        "damaged"
+      ],
+      "source_anchors": [
+        "gridshade/frames.py",
+        "gridshade/recovery.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/frames.py",
+          "gridshade/recovery.py"
+        ],
+        "functions": [
+          "transactions",
+          "open_volume"
+        ]
+      }
+    },
+    {
+      "id": "4-checksum",
+      "task_type": "部署运维",
+      "capability_family": "error_propagation",
+      "subject": "完整坏帧",
+      "state": "内容完整而校验不符",
+      "invariant": "保持原数据并拒绝开放",
+      "observable": "值班操作可观测：完整帧损坏不走裁尾分支",
+      "primary_mechanism": "error_propagation",
+      "workflow_ids": [
+        "damaged"
+      ],
+      "source_anchors": [
+        "gridshade/frames.py",
+        "gridshade/recovery.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/frames.py",
+          "gridshade/recovery.py"
+        ],
+        "functions": [
+          "transactions",
+          "open_volume"
+        ]
+      }
+    },
+    {
+      "id": "5-checksum",
+      "task_type": "质量保障",
+      "capability_family": "error_propagation",
+      "subject": "完整坏帧",
+      "state": "内容完整而校验不符",
+      "invariant": "保持原数据并拒绝开放",
+      "observable": "通过入口对照：完整帧损坏不走裁尾分支",
+      "primary_mechanism": "error_propagation",
+      "workflow_ids": [
+        "damaged"
+      ],
+      "source_anchors": [
+        "gridshade/frames.py",
+        "gridshade/recovery.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/frames.py",
+          "gridshade/recovery.py"
+        ],
+        "functions": [
+          "transactions",
+          "open_volume"
+        ]
+      }
+    },
+    {
+      "id": "1-single-owner",
+      "task_type": "功能开发",
+      "capability_family": "authorization",
+      "subject": "卷写者归属",
+      "state": "第二个进程争用同目录",
+      "invariant": "现任不被替换且第二进程不对外就绪",
+      "observable": "为接入层提供换班还是占用的可观察边界",
+      "primary_mechanism": "authorization",
+      "workflow_ids": [
+        "lease"
+      ],
+      "source_anchors": [
+        "gridshade/lease.py",
+        "gridshade/__main__.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/lease.py",
+          "gridshade/__main__.py"
+        ],
+        "functions": [
+          "VolumeLease",
+          "main"
+        ]
+      },
+      "extension_seam_id": "single-owner"
+    },
+    {
+      "id": "2-single-owner",
+      "task_type": "功能优化",
+      "capability_family": "authorization",
+      "subject": "卷写者归属",
+      "state": "第二个进程争用同目录",
+      "invariant": "现任不被替换且第二进程不对外就绪",
+      "observable": "冲突时首进程仍可读取原切面",
+      "primary_mechanism": "authorization",
+      "workflow_ids": [
+        "lease"
+      ],
+      "source_anchors": [
+        "gridshade/lease.py",
+        "gridshade/__main__.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/lease.py",
+          "gridshade/__main__.py"
+        ],
+        "functions": [
+          "VolumeLease",
+          "main"
+        ]
+      }
+    },
+    {
+      "id": "3-single-owner",
+      "task_type": "依赖升级与迁移",
+      "capability_family": "authorization",
+      "subject": "卷写者归属",
+      "state": "第二个进程争用同目录",
+      "invariant": "现任不被替换且第二进程不对外就绪",
+      "observable": "保留旧卷的冲突时首进程仍可读取原切面",
+      "primary_mechanism": "authorization",
+      "workflow_ids": [
+        "lease"
+      ],
+      "source_anchors": [
+        "gridshade/lease.py",
+        "gridshade/__main__.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/lease.py",
+          "gridshade/__main__.py"
+        ],
+        "functions": [
+          "VolumeLease",
+          "main"
+        ]
+      }
+    },
+    {
+      "id": "4-single-owner",
+      "task_type": "部署运维",
+      "capability_family": "authorization",
+      "subject": "卷写者归属",
+      "state": "第二个进程争用同目录",
+      "invariant": "现任不被替换且第二进程不对外就绪",
+      "observable": "值班操作可观测：冲突时首进程仍可读取原切面",
+      "primary_mechanism": "authorization",
+      "workflow_ids": [
+        "lease"
+      ],
+      "source_anchors": [
+        "gridshade/lease.py",
+        "gridshade/__main__.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/lease.py",
+          "gridshade/__main__.py"
+        ],
+        "functions": [
+          "VolumeLease",
+          "main"
+        ]
+      }
+    },
+    {
+      "id": "5-single-owner",
+      "task_type": "质量保障",
+      "capability_family": "authorization",
+      "subject": "卷写者归属",
+      "state": "第二个进程争用同目录",
+      "invariant": "现任不被替换且第二进程不对外就绪",
+      "observable": "通过入口对照：冲突时首进程仍可读取原切面",
+      "primary_mechanism": "authorization",
+      "workflow_ids": [
+        "lease"
+      ],
+      "source_anchors": [
+        "gridshade/lease.py",
+        "gridshade/__main__.py"
+      ],
+      "existing_touch_points": {
+        "files": [
+          "gridshade/lease.py",
+          "gridshade/__main__.py"
+        ],
+        "functions": [
+          "VolumeLease",
+          "main"
+        ]
+      }
+    }
+  ]
+}

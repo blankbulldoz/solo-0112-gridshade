@@ -1,0 +1,378 @@
+{
+  "product": {
+    "name": "栅影 · 探测器遮点卷",
+    "description": "标定人员维护探测器两层遮点并向采集程序提供指定窗口的有效遮罩",
+    "primary_interface": "本机 HTTP 服务和遮点编辑阅览页",
+    "core_workflows": [
+      "双层遮点编辑",
+      "矩形遮点叠合",
+      "固定切面复核",
+      "卷发布、压实和恢复"
+    ]
+  },
+  "project_shape": "fullstack",
+  "modules": [
+    {
+      "id": "http",
+      "responsibility": "服务约定与中文工作面",
+      "paths": [
+        "gridshade/http.py",
+        "gridshade/routes.py",
+        "gridshade/static.py"
+      ]
+    },
+    {
+      "id": "detectors",
+      "responsibility": "设备登记及固定几何",
+      "paths": [
+        "gridshade/devices.py",
+        "gridshade/inputs.py"
+      ]
+    },
+    {
+      "id": "edits",
+      "responsibility": "多层坐标的输入、修订与提交",
+      "paths": [
+        "gridshade/edits.py",
+        "gridshade/submission.py",
+        "gridshade/keys.py"
+      ]
+    },
+    {
+      "id": "receipts",
+      "responsibility": "请求签名、重投与查验",
+      "paths": [
+        "gridshade/receipts.py",
+        "gridshade/encoding.py"
+      ]
+    },
+    {
+      "id": "windows",
+      "responsibility": "窗口边界、两层可见性及来源",
+      "paths": [
+        "gridshade/window.py",
+        "gridshade/composite.py"
+      ]
+    },
+    {
+      "id": "snapshots",
+      "responsibility": "进程切面、版本查找及保留地平线",
+      "paths": [
+        "gridshade/pins.py",
+        "gridshade/view.py",
+        "gridshade/index.py",
+        "gridshade/rows.py"
+      ]
+    },
+    {
+      "id": "commit",
+      "responsibility": "写入序号及内存可见性协调",
+      "paths": [
+        "gridshade/engine.py"
+      ]
+    },
+    {
+      "id": "wal",
+      "responsibility": "日志物理帧、代次及稳定写入",
+      "paths": [
+        "gridshade/journal.py",
+        "gridshade/frames.py",
+        "gridshade/disk.py"
+      ]
+    },
+    {
+      "id": "layout",
+      "responsibility": "段、清单与后台整理",
+      "paths": [
+        "gridshade/segments.py",
+        "gridshade/manifest.py",
+        "gridshade/layout.py",
+        "gridshade/maintenance.py",
+        "gridshade/merge.py"
+      ]
+    },
+    {
+      "id": "recovery",
+      "responsibility": "卷独占、启动判定及残留回收",
+      "paths": [
+        "gridshade/lease.py",
+        "gridshade/recovery.py"
+      ]
+    }
+  ],
+  "complexity": {
+    "mechanisms": [
+      "authorization",
+      "batch_transaction",
+      "concurrency",
+      "delete_removal",
+      "error_propagation",
+      "lineage",
+      "policy_rules",
+      "recovery_rollback",
+      "resource_lifecycle",
+      "snapshot_consistency",
+      "versioning_audit"
+    ]
+  },
+  "workflows": [
+    {
+      "id": "register",
+      "name": "登记探测器",
+      "entry": "POST detectors",
+      "success": "重复编号不改写坐标系",
+      "failure": "同编号冲突不会变更尺寸",
+      "steps": [
+        "从入口构造目标操作",
+        "观察卷状态和返回值是否满足 登记探测器"
+      ],
+      "module_ids": [
+        "http",
+        "detectors",
+        "commit",
+        "wal"
+      ],
+      "verification": "python3 -m examples.exercise register"
+    },
+    {
+      "id": "oversize",
+      "name": "校验整批边界",
+      "entry": "POST detectors/{device}/edits",
+      "success": "129 点整批拒绝且分两笔会暴露部分结果",
+      "failure": "超限不提交部分内容",
+      "steps": [
+        "从入口构造目标操作",
+        "观察卷状态和返回值是否满足 校验整批边界"
+      ],
+      "module_ids": [
+        "http",
+        "edits",
+        "commit",
+        "windows"
+      ],
+      "verification": "python3 -m examples.exercise oversize"
+    },
+    {
+      "id": "receipt",
+      "name": "重投及核对依据",
+      "entry": "POST edits / GET receipts",
+      "success": "收据摘要与原次一致。查询原摘要和冲突响应",
+      "failure": "同号不同内容冲突",
+      "steps": [
+        "从入口构造目标操作",
+        "观察卷状态和返回值是否满足 重投及核对依据"
+      ],
+      "module_ids": [
+        "http",
+        "edits",
+        "receipts",
+        "commit",
+        "wal"
+      ],
+      "verification": "python3 -m examples.exercise receipt"
+    },
+    {
+      "id": "conflict",
+      "name": "并发修订编辑",
+      "entry": "POST edits",
+      "success": "并发两笔只确认一笔且新 cut 可读",
+      "failure": "旧修订批次整体拒绝",
+      "steps": [
+        "从入口构造目标操作",
+        "观察卷状态和返回值是否满足 并发修订编辑"
+      ],
+      "module_ids": [
+        "http",
+        "edits",
+        "receipts",
+        "commit",
+        "wal"
+      ],
+      "verification": "python3 -m examples.exercise conflict"
+    },
+    {
+      "id": "overlay",
+      "name": "比较两层遮点",
+      "entry": "GET window / POST edits",
+      "success": "读取两份切面中的层与原因",
+      "failure": "错误叠合污染出厂来源",
+      "steps": [
+        "从入口构造目标操作",
+        "观察卷状态和返回值是否满足 比较两层遮点"
+      ],
+      "module_ids": [
+        "http",
+        "edits",
+        "windows",
+        "snapshots",
+        "commit"
+      ],
+      "verification": "python3 -m examples.exercise overlay"
+    },
+    {
+      "id": "withdraw",
+      "name": "移走台架覆写",
+      "entry": "POST edits / GET window",
+      "success": "撤销后被遮蔽的出厂点出现",
+      "failure": "删除与显式放行不混同",
+      "steps": [
+        "从入口构造目标操作",
+        "观察卷状态和返回值是否满足 移走台架覆写"
+      ],
+      "module_ids": [
+        "http",
+        "edits",
+        "windows",
+        "snapshots"
+      ],
+      "verification": "python3 -m examples.exercise withdraw"
+    },
+    {
+      "id": "window",
+      "name": "读取半开矩形",
+      "entry": "GET window",
+      "success": "两个矩形无重复坐标且越界拒绝",
+      "failure": "越界请求返回输入错误",
+      "steps": [
+        "从入口构造目标操作",
+        "观察卷状态和返回值是否满足 读取半开矩形"
+      ],
+      "module_ids": [
+        "http",
+        "windows",
+        "detectors",
+        "snapshots"
+      ],
+      "verification": "python3 -m examples.exercise window"
+    },
+    {
+      "id": "pin",
+      "name": "固定与释放切面",
+      "entry": "POST pins / DELETE pins",
+      "success": "满位冲突及释放后可重新固定",
+      "failure": "满位冲突、旧令牌拒绝",
+      "steps": [
+        "从入口构造目标操作",
+        "观察卷状态和返回值是否满足 固定与释放切面"
+      ],
+      "module_ids": [
+        "http",
+        "snapshots",
+        "commit",
+        "windows"
+      ],
+      "verification": "python3 -m examples.exercise pin"
+    },
+    {
+      "id": "flush",
+      "name": "轮换日志与发布段",
+      "entry": "工作面发起刷段（flush）",
+      "success": "同一固定图跨刷段保持一致",
+      "failure": "持久发布失败停止新写",
+      "steps": [
+        "从入口构造目标操作",
+        "观察卷状态和返回值是否满足 轮换日志与发布段"
+      ],
+      "module_ids": [
+        "http",
+        "layout",
+        "wal",
+        "snapshots",
+        "commit"
+      ],
+      "verification": "python3 -m examples.exercise flush"
+    },
+    {
+      "id": "compact",
+      "name": "维护历史版本",
+      "entry": "工作面发起压实（compact）",
+      "success": "旧图等同而回收计数随保留条件变化",
+      "failure": "固定读图不可因回收而丢项",
+      "steps": [
+        "从入口构造目标操作",
+        "观察卷状态和返回值是否满足 维护历史版本"
+      ],
+      "module_ids": [
+        "http",
+        "layout",
+        "snapshots",
+        "windows",
+        "commit"
+      ],
+      "verification": "python3 -m examples.exercise compact"
+    },
+    {
+      "id": "reopen",
+      "name": "重开已确认卷",
+      "entry": "服务启动 / GET volume",
+      "success": "新旧层与确认收据在两次重开匹配",
+      "failure": "旧进程令牌不能继续当作现行",
+      "steps": [
+        "从入口构造目标操作",
+        "观察卷状态和返回值是否满足 重开已确认卷"
+      ],
+      "module_ids": [
+        "recovery",
+        "wal",
+        "layout",
+        "http",
+        "windows",
+        "receipts"
+      ],
+      "verification": "python3 -m examples.exercise reopen"
+    },
+    {
+      "id": "torn-tail",
+      "name": "恢复末端短帧",
+      "entry": "服务启动 / GET volume",
+      "success": "第一次裁尾 14 字节而第二次为 0",
+      "failure": "短事务不能显现",
+      "steps": [
+        "从入口构造目标操作",
+        "观察卷状态和返回值是否满足 恢复末端短帧"
+      ],
+      "module_ids": [
+        "recovery",
+        "wal",
+        "layout",
+        "http"
+      ],
+      "verification": "python3 -m examples.exercise torn-tail"
+    },
+    {
+      "id": "damaged",
+      "name": "拒绝完整坏帧",
+      "entry": "服务启动",
+      "success": "完整帧损坏不走裁尾分支",
+      "failure": "保持卷字节并返回启动失败",
+      "steps": [
+        "从入口构造目标操作",
+        "观察卷状态和返回值是否满足 拒绝完整坏帧"
+      ],
+      "module_ids": [
+        "recovery",
+        "wal",
+        "layout"
+      ],
+      "verification": "python3 -m examples.exercise damaged"
+    },
+    {
+      "id": "lease",
+      "name": "仲裁卷写者",
+      "entry": "两个服务打开同一卷",
+      "success": "冲突时首进程仍可读取原切面",
+      "failure": "已有进程继续服务，后来的拒绝",
+      "steps": [
+        "从入口构造目标操作",
+        "观察卷状态和返回值是否满足 仲裁卷写者"
+      ],
+      "module_ids": [
+        "recovery",
+        "http",
+        "commit",
+        "wal"
+      ],
+      "verification": "python3 -m examples.exercise lease"
+    }
+  ]
+}

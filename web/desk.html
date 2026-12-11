@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>栅影 · 探测器遮点卷</title><link rel="stylesheet" href="/gridshade.css">
+<script type="module" src="/desk.js"></script>
+</head>
+<body>
+<header class="mast"><a href="/" class="wordmark">栅<span>影</span></a><span class="mast-name">探测器遮点卷</span><span id="connection" class="connection">连接卷中</span></header>
+<main>
+<section class="intro"><div><h1>遮点复核</h1><p>查看采集窗口内的有效遮点，核对台架覆写和出厂来源。</p></div><button id="demo" type="button">载入示例探测器</button></section>
+<p id="notice" role="status" aria-live="polite"></p>
+<section class="controls" aria-label="复核控制">
+<label>探测器 <select id="detector" aria-label="探测器"></select></label>
+<form id="window-form" class="window-form"><label>起点 X<input id="wx" type="number" min="0" value="0" required></label><label>起点 Y<input id="wy" type="number" min="0" value="0" required></label><label>宽<input id="ww" type="number" min="1" value="18" required></label><label>高<input id="wh" type="number" min="1" value="12" required></label><button>读取</button></form>
+<div class="pin-controls"><button id="pin" class="primary" type="button">固定复核</button><button id="release" type="button" disabled>返回现行</button></div>
+</section>
+<div class="workspace">
+<section class="scope" aria-labelledby="scope-title"><div class="scope-head"><div><h2 id="scope-title">探测器坐标面</h2><p id="cut">等待探测器</p></div><div class="legend"><span>出厂遮点</span><span>台架遮点</span><span>台架放行</span></div></div><div id="grid" class="grid" aria-label="遮点坐标"></div><div class="scope-foot" id="counts"></div></section>
+<aside class="editor" aria-labelledby="editor-title"><h2 id="editor-title">坐标标记</h2><p id="point-info">选择网格上的坐标查看来源。</p><form id="edit-form">
+<div class="pair"><label>横坐标<input name="x" type="number" min="0" required value="0"></label><label>纵坐标<input name="y" type="number" min="0" required value="0"></label></div>
+<div class="pair"><label>层<select name="plane"><option value="bench">台架层</option><option value="factory">出厂层</option></select></label><label>操作<select name="action"><option value="mask">标记遮点</option><option value="pass">显式放行</option><option value="remove">移除标记</option></select></label></div>
+<label>原因<input name="reason" maxlength="72" placeholder="记录这一点的判定依据"></label><button class="primary" id="commit">提交修改</button></form>
+</aside>
+</div>
+<section class="details"><details><summary>登记探测器</summary><form id="register-form" class="inline"><label>编号<input name="device" required maxlength="48" pattern="[a-z0-9][a-z0-9_\-]{0,47}"></label><label>名称<input name="label" required maxlength="48"></label><label>宽<input name="width" type="number" min="1" max="512" required></label><label>高<input name="height" type="number" min="1" max="512" required></label><button>登记</button></form></details>
+<details><summary>核对提交收据</summary><form id="receipt-form" class="inline"><label>请求号<input name="request" required maxlength="48"></label><button>查询</button></form><p id="receipt"></p></details>
+<details><summary>卷维护与恢复记录</summary><div class="inline"><button id="flush" type="button">刷段</button><button id="compact" type="button">压实</button><span id="job"></span></div><p id="volume"></p></details></section>
+</main>
+</body></html>

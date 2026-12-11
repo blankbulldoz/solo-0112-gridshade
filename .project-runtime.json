@@ -1,0 +1,70 @@
+{
+  "project_shape": "fullstack",
+  "language": "Python / HTML",
+  "source_extensions": [
+    ".py",
+    ".html",
+    ".css",
+    ".js"
+  ],
+  "build_command": "python3 -m compileall -q gridshade examples",
+  "testing": "deferred",
+  "workflow_checks": [
+    {
+      "workflow_id": "register",
+      "command": "python3 -m examples.exercise register"
+    },
+    {
+      "workflow_id": "oversize",
+      "command": "python3 -m examples.exercise oversize"
+    },
+    {
+      "workflow_id": "receipt",
+      "command": "python3 -m examples.exercise receipt"
+    },
+    {
+      "workflow_id": "conflict",
+      "command": "python3 -m examples.exercise conflict"
+    },
+    {
+      "workflow_id": "overlay",
+      "command": "python3 -m examples.exercise overlay"
+    },
+    {
+      "workflow_id": "withdraw",
+      "command": "python3 -m examples.exercise withdraw"
+    },
+    {
+      "workflow_id": "window",
+      "command": "python3 -m examples.exercise window"
+    },
+    {
+      "workflow_id": "pin",
+      "command": "python3 -m examples.exercise pin"
+    },
+    {
+      "workflow_id": "flush",
+      "command": "python3 -m examples.exercise flush"
+    },
+    {
+      "workflow_id": "compact",
+      "command": "python3 -m examples.exercise compact"
+    },
+    {
+      "workflow_id": "reopen",
+      "command": "python3 -m examples.exercise reopen"
+    },
+    {
+      "workflow_id": "torn-tail",
+      "command": "python3 -m examples.exercise torn-tail"
+    },
+    {
+      "workflow_id": "damaged",
+      "command": "python3 -m examples.exercise damaged"
+    },
+    {
+      "workflow_id": "lease",
+      "command": "python3 -m examples.exercise lease"
+    }
+  ]
+}

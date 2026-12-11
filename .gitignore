@@ -1,0 +1,4 @@
+__pycache__/
+*.pyc
+.gridshade-volume/
+.DS_Store
