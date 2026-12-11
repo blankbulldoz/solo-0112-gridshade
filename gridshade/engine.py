@@ -1,6 +1,7 @@
 from contextlib import contextmanager
 from threading import RLock
 
+from .composite import Traversals
 from .errors import ServiceError
 from .journal import Journal
 from .lease import VolumeLease
@@ -29,6 +30,7 @@ class Engine:
         self.frozen = None
         self.blocked = False
         self.pins = Pins()
+        self.traversals = Traversals()
 
     def close(self):
         try:
@@ -69,4 +71,5 @@ class Engine:
                 "active_rows": self.active.count, "frozen_rows": self.frozen.count if self.frozen is not None else 0,
                 "runs": len(self.segments), "run_rows": sum(s.index.count for s in self.segments),
                 "pins": self.pins.entries(), "write_blocked": self.blocked, "recovery": self.recovery,
+                "traversals": self.traversals.metrics(),
             }

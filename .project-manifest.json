@@ -373,6 +373,65 @@
         "wal"
       ],
       "verification": "python3 -m examples.exercise lease"
+    },
+    {
+      "id": "traverse",
+      "name": "续读密集窗口",
+      "entry": "GET detectors/{device}/window?limit / cursor",
+      "success": "128×128 窗内约 16,000 个标记坐标按 256 一批读完，逐点与整窗结果一致",
+      "failure": "续读标识跨窗、跨切面或跨进程时明确拒绝，不接新的现行值",
+      "steps": [
+        "首请求确定切面、窗口与每批上限",
+        "后续携带续读标识取同一切面尚未读到的坐标、两层依据与观察序号",
+        "在已读区插点、未读区删台架覆写并压实后仍续读",
+        "与固定切面整窗结果逐点核对顺序、来源与显式放行"
+      ],
+      "module_ids": [
+        "http",
+        "windows",
+        "snapshots",
+        "commit",
+        "layout"
+      ],
+      "verification": "python3 -m examples.exercise traverse"
+    },
+    {
+      "id": "review",
+      "name": "复核员交错续读",
+      "entry": "GET window?pin&limit / cursor",
+      "success": "8 名复核员各持有效切面和不同密集窗口交错续读，跨压实后结果完整",
+      "failure": "放弃一份阅读不影响其他切面续读，续读结果保留量受每遍历两页上界约束",
+      "steps": [
+        "各持一枚固定令牌并打开不同窗口",
+        "交错逐批续读并在中途刷段与压实",
+        "释放令牌后其余续读仍完整"
+      ],
+      "module_ids": [
+        "http",
+        "windows",
+        "snapshots",
+        "layout"
+      ],
+      "verification": "python3 -m examples.exercise review"
+    },
+    {
+      "id": "resume-reopen",
+      "name": "拒绝过期续读标识",
+      "entry": "服务重启 / GET window?cursor",
+      "success": "释放切面或重启后旧续读标识返回 cursor_missing，不接到新的现行值",
+      "failure": "旧标识被当作新切面位置读取",
+      "steps": [
+        "重启前读取首屏并保留标识",
+        "重启后重投标识",
+        "以新的现行切面重新完整遍历"
+      ],
+      "module_ids": [
+        "recovery",
+        "windows",
+        "snapshots",
+        "commit"
+      ],
+      "verification": "python3 -m examples.exercise resume-reopen"
     }
   ]
 }

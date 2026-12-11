@@ -31,5 +31,7 @@ def route_request(engine, maintenance, method, path, query, body):
                     return 201, engine.pins.open(engine.seq)
             case "DELETE", ["pins", token]:
                 with engine.lock:
-                    return 200, engine.pins.release(token)
+                    released = engine.pins.release(token)
+                    engine.traversals.abandon_pin(token)
+                    return 200, released
     raise ServiceError(404, "route_missing", "未找到入口")

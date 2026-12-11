@@ -19,10 +19,13 @@ class VersionIndex:
         index = bisect_right(chain, seq, key=lambda row: row.seq)
         return chain[index - 1] if index else None
 
-    def keys_from(self, prefix):
+    def keys_from(self, prefix, start=None):
         if self._sorted is None:
             self._sorted = sorted(self._chains)
-        index = bisect_left(self._sorted, prefix)
+        if start is None:
+            index = bisect_left(self._sorted, prefix)
+        else:
+            index = bisect_right(self._sorted, start)
         while index < len(self._sorted) and self._sorted[index].startswith(prefix):
             yield self._sorted[index]
             index += 1

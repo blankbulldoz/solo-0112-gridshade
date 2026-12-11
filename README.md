@@ -22,6 +22,7 @@ python3 -m gridshade --volume .gridshade-volume --port 8743
 | 设备清单 | `GET detectors?pin=...`，令牌可省略 | 同一切面的设备修订与可见提交序号 |
 | 提交 | `POST detectors/{device}/edits`，字段 `request`、`expected`、`edits` | 新提交返回 201 及收据，原样重投返回 200。旧前置修订或请求号复用返回 409 |
 | 矩形 | `GET detectors/{device}/window?x=0&y=0&w=10&h=6`，可选 `pin` | 稀疏有效项、各层原因、当前切面及三类计数 |
+| 分批续读 | `GET detectors/{device}/window?...&limit=256`，之后 `...&cursor=...` | 首批确定切面、窗口与每批上限；后续返回同一切面中尚未读到的坐标、两层依据与观察序号，末批给出合计 |
 | 固定 | `POST pins`，空对象 | 固定令牌和当前提交序号 |
 | 释放 | `DELETE pins/{token}` | 原切面序号，重复引用返回 404 |
 | 收据 | `GET detectors/{device}/receipts/{request}` | 原确认序号、修订、摘要和改动数 |
@@ -30,6 +31,8 @@ python3 -m gridshade --volume .gridshade-volume --port 8743
 
 编辑项示例 `{"x":2,"y":1,"plane":"bench","action":"pass","reason":"第二次曝光复测合格"}`。层值可用 `factory` 或 `bench`，操作可用 `mask`、`pass`、`remove`。台架显式放行和移除台架标记具有不同的遮点结果。边界及故障约定见 [项目规格](PROJECT_SPEC.md)。
 
+不带 `limit` 和 `cursor` 时仍读取整窗。带 `limit` 的首批每页 1–256 个坐标，并在首批固定切面；续读标识只含进程内状态，绑定探测器、窗口与固定切面，跨窗、跨切面、已释放的切面或服务重启后返回 `cursor_missing`/`cursor_mismatch`，不会接到新的现行值。每个遍历最多保留两页已组装结果供原地重读，续读按 `y`、`x` 顺序推进；未读到的块可在续读期间插入、删除或压实，已返回的页与整窗固定读一致。
+
 ## 工作流验证
 
 ```sh
@@ -37,6 +40,9 @@ python3 -m compileall -q gridshade examples
 python3 -m examples.exercise overlay
 python3 -m examples.exercise conflict
 python3 -m examples.exercise compact
+python3 -m examples.exercise traverse
+python3 -m examples.exercise review
+python3 -m examples.exercise resume-reopen
 python3 -m examples.exercise torn-tail
 python3 -m examples.exercise damaged
 ```
