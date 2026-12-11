@@ -3,6 +3,7 @@ from .devices import list_devices, register
 from .errors import ServiceError
 from .inputs import ident
 from .receipts import find_receipt
+from .studio import swap
 from .submission import submit
 
 PREFIX = "/gridshade/v1/"
@@ -23,6 +24,9 @@ def route_request(engine, maintenance, method, path, query, body):
                 return 200, inspect(engine, ident(device, "探测器编号"), query)
             case "POST", ["detectors", device, "edits"]:
                 result = submit(engine, ident(device, "探测器编号"), body)
+                return (200 if result["replayed"] else 201), result
+            case "POST", ["detectors", device, "swap"]:
+                result = swap(engine, ident(device, "探测器编号"), body)
                 return (200 if result["replayed"] else 201), result
             case "GET", ["detectors", device, "receipts", request]:
                 return 200, find_receipt(engine, ident(device, "探测器编号"), ident(request, "请求号"))

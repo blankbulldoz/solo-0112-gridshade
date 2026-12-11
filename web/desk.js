@@ -100,6 +100,16 @@ form("receipt-form", async body => {
   const receipt = await api(`detectors/${picker.value}/receipts/${encodeURIComponent(body.request)}`);
   element("receipt").textContent = `修订 ${receipt.revision} · 序号 ${receipt.seq} · ${receipt.changes} 个坐标改动`;
 });
+form("swap-form", async body => {
+  if (!observed || pin || observed.device.device !== picker.value) return;
+  const window = {x: Number(body.x), y: Number(body.y), w: Number(body.w), h: Number(body.h)};
+  const base = await api(`detectors/${picker.value}/window?${new URLSearchParams(window)}`);
+  const marks = JSON.parse(element("swap-marks").value || "[]");
+  const request = `swap-${crypto.randomUUID()}`;
+  const result = await api(`detectors/${picker.value}/swap`, "POST", {request, ...window, base: base.bench_digest, marks});
+  element("swap-result").textContent = `换面已确认 · 修订 ${result.revision} · 清除 ${result.cleared} · 写入 ${result.written}`;
+  await readWindow();
+});
 element("pin").addEventListener("click", () => run(async () => { pin = await api("pins", "POST", {}); await refreshDevices(); }));
 element("release").addEventListener("click", () => run(async () => {
   try { await api(`pins/${pin.token}`, "DELETE"); } catch (error) { if (error.code !== "pin_missing") throw error; }

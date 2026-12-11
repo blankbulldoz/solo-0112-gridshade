@@ -7,7 +7,10 @@ from .rows import Row
 
 MAGIC = b"GSW1"
 HEADER = struct.Struct(">4sII")
-MAX_FRAME = 256 * 1024
+# A whole-window replacement publishes its receipt, the region transition and up
+# to 512 × 512 sparse marks (or their removals) in one frame, so the journal frame
+# limit covers the largest registered geometry, not just one edit batch.
+MAX_FRAME = 6 * 1024 * 1024
 
 
 def pack(rows):
