@@ -1,3 +1,4 @@
+from .acks import confirm, summarize
 from .composite import inspect
 from .devices import list_devices, register
 from .errors import ServiceError
@@ -25,7 +26,13 @@ def route_request(engine, maintenance, method, path, query, body):
                 result = submit(engine, ident(device, "探测器编号"), body)
                 return (200 if result["replayed"] else 201), result
             case "GET", ["detectors", device, "receipts", request]:
-                return 200, find_receipt(engine, ident(device, "探测器编号"), ident(request, "请求号"))
+                return 200, find_receipt(engine, ident(device, "探测器编号"), query.get("source"),
+                                         ident(request, "请求号"))
+            case "POST", ["detectors", device, "confirmations"]:
+                result = confirm(engine, ident(device, "探测器编号"), body)
+                return (200 if result["replayed"] else 201), result
+            case "GET", ["detectors", device, "confirmations"]:
+                return 200, summarize(engine, ident(device, "探测器编号"), query.get("source"))
             case "POST", ["pins"]:
                 with engine.lock:
                     return 201, engine.pins.open(engine.seq)

@@ -24,7 +24,8 @@
 </aside>
 </div>
 <section class="details"><details><summary>登记探测器</summary><form id="register-form" class="inline"><label>编号<input name="device" required maxlength="48" pattern="[a-z0-9][a-z0-9_\-]{0,47}"></label><label>名称<input name="label" required maxlength="48"></label><label>宽<input name="width" type="number" min="1" max="512" required></label><label>高<input name="height" type="number" min="1" max="512" required></label><button>登记</button></form></details>
-<details><summary>核对提交收据</summary><form id="receipt-form" class="inline"><label>请求号<input name="request" required maxlength="48"></label><button>查询</button></form><p id="receipt"></p></details>
+<details><summary>核对提交收据</summary><form id="receipt-form" class="inline"><label>录入端<input name="source" maxlength="48" placeholder="default"></label><label>请求号<input name="request" required maxlength="48"></label><button>查询</button></form><p id="receipt"></p></details>
+<details><summary>确认对账范围</summary><form id="confirm-form" class="inline"><label>录入端<input name="source" required maxlength="48" pattern="[a-z0-9][a-z0-9_\-]{0,47}"></label><label>确认至编号<input name="through" type="number" min="1" required></label><button>确认并回收</button></form><p id="confirmation"></p></details>
 <details><summary>卷维护与恢复记录</summary><div class="inline"><button id="flush" type="button">刷段</button><button id="compact" type="button">压实</button><span id="job"></span></div><p id="volume"></p></details></section>
 </main>
 </body></html>

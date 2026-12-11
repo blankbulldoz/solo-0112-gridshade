@@ -8,9 +8,11 @@ class View:
         row = max((item for item in versions if item is not None), key=lambda item: item.seq, default=None)
         return None if row is None else row.value
 
+    def keys(self, prefix):
+        return sorted({key for index in self.indexes for key in index.keys_from(prefix)})
+
     def matching(self, prefix):
-        keys = {key for index in self.indexes for key in index.keys_from(prefix)}
-        for key in sorted(keys):
+        for key in self.keys(prefix):
             value = self.get(key)
             if value is not None:
                 yield key, value

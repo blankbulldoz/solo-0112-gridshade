@@ -40,10 +40,11 @@
     },
     {
       "id": "receipts",
-      "responsibility": "请求签名、重投与查验",
+      "responsibility": "请求签名、重投、查验与对账回收",
       "paths": [
-        "gridshade/receipts.py",
-        "gridshade/encoding.py"
+        "gridshade/acks.py",
+        "gridshade/encoding.py",
+        "gridshade/receipts.py"
       ]
     },
     {

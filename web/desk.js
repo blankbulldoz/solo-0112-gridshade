@@ -97,8 +97,26 @@ form("edit-form", async body => {
 });
 form("receipt-form", async body => {
   if (!current()) return;
-  const receipt = await api(`detectors/${picker.value}/receipts/${encodeURIComponent(body.request)}`);
-  element("receipt").textContent = `修订 ${receipt.revision} · 序号 ${receipt.seq} · ${receipt.changes} 个坐标改动`;
+  const query = body.source ? `?${new URLSearchParams({source: body.source})}` : "";
+  try {
+    const receipt = await api(`detectors/${picker.value}/receipts/${encodeURIComponent(body.request)}${query}`);
+    element("receipt").textContent = `录入端 ${receipt.source} · 修订 ${receipt.revision} · 序号 ${receipt.seq} · ${receipt.changes} 个坐标改动`;
+  } catch (error) {
+    if (error.code !== "receipt_retired") throw error;
+    element("receipt").textContent = `录入端 ${error.source} 编号 1 至 ${error.through} 已对账回收，未保留完整收据`;
+  }
+});
+form("confirm-form", async body => {
+  if (!current()) return;
+  try {
+    const result = await api(`detectors/${picker.value}/confirmations`, "POST", {source: body.source, through: Number(body.through)});
+    element("confirmation").textContent = result.replayed
+      ? `录入端 ${result.source} 已确认至编号 ${result.through}`
+      : `录入端 ${result.source} 确认至编号 ${result.through} · 回收 ${result.reclaimed} 份收据`;
+  } catch (error) {
+    if (error.code !== "ack_gap") throw error;
+    element("confirmation").textContent = `确认未生效，范围 1 至 ${error.through} 保持；缺少编号 ${error.missing.join("、")}`;
+  }
 });
 element("pin").addEventListener("click", () => run(async () => { pin = await api("pins", "POST", {}); await refreshDevices(); }));
 element("release").addEventListener("click", () => run(async () => {

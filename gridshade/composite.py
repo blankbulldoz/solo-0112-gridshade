@@ -1,5 +1,5 @@
 from .devices import require_device
-from .keys import point_prefix
+from .keys import ack_prefix, point_prefix
 from .window import Window
 
 
@@ -21,6 +21,8 @@ def inspect(engine, device, query):
                            "reason": top["reason"], "origin_revision": top["revision"], "layers": stack})
         points.sort(key=lambda point: (point["y"], point["x"]))
         masked = sum(point["masked"] for point in points)
+        acks = [value for _, value in view.matching(ack_prefix(device))]
         return {"device": record, "seq": view.seq, "window": vars(window), "points": points,
+                "confirmations": sorted(acks, key=lambda item: item["source"]),
                 "counts": {"masked": masked, "explicit_pass": len(points) - masked,
                            "unmarked": window.width * window.height - len(points)}}

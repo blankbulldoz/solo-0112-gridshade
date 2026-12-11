@@ -51,6 +51,18 @@
       "command": "python3 -m examples.exercise compact"
     },
     {
+      "workflow_id": "reconcile",
+      "command": "python3 -m examples.exercise reconcile"
+    },
+    {
+      "workflow_id": "reconcile-gap",
+      "command": "python3 -m examples.exercise reconcile-gap"
+    },
+    {
+      "workflow_id": "reconcile-reopen",
+      "command": "python3 -m examples.exercise reconcile-reopen"
+    },
+    {
       "workflow_id": "reopen",
       "command": "python3 -m examples.exercise reopen"
     },
