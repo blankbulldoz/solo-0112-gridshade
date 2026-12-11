@@ -172,7 +172,72 @@ def recovered(volume, case):
     return {"seq": tail["seq"], "recoveries": timings, "prior_pin": "missing"}
 
 
-CASES = ("register", "oversize", "receipt", "conflict", "overlay", "withdraw", "window", "pin", "flush", "compact", "reopen", "torn-tail", "damaged", "lease")
+def retained_example(volume):
+    device = "night-grid"
+    root = f"detectors/{device}"
+    total = 256
+
+    def call(path, body=None, status=200):
+        return client.call(path, body, status=status)
+
+    def read(pin_name=None):
+        query = f"?pin={pin_name}" if pin_name else ""
+        return client.call(f"{root}/window{query}")
+
+    def retain(name):
+        return client.call("pins", {"name": name, "device": device}, status=201)
+
+    def compare(left, right):
+        skip = ("seq", "retained")
+        return {key: value for key, value in left.items() if key not in skip} == {
+            key: value for key, value in right.items() if key not in skip}
+
+    with service(volume) as (session, process):
+        client = session
+        client.call("detectors", {"device": device, "label": "夜班阵列", "width": total, "height": total}, status=201)
+        for batch in range(160):
+            edits = [point(n % total, (n // total) % total, "bench" if n % 5 == 0 else "factory")
+                     for n in range(batch * 128, batch * 128 + 128)]
+            client.call(f"{root}/edits", {"request": f"batch-{batch:03d}", "expected": batch, "edits": edits}, status=201)
+        base = read()
+        first = retain("night-a")
+        assert compare(read("night-a"), base)
+        client.call(f"{root}/edits", {"request": "bench-pass", "expected": 160, "edits": [
+            point(0, 0, "bench", "pass", "台架放行覆盖出厂遮点")]}, status=201)
+        second = retain("night-b")
+        snapshot_b = read("night-b")
+        assert snapshot_b["points"][0]["source"] == "bench" and not snapshot_b["points"][0]["masked"]
+        for index in range(16):
+            client.call(f"{root}/edits", {"request": f"late-{index:02d}", "expected": 161 + index, "edits": [
+                point(index % total, 200 + index // total, "factory", "mask", "后续补点")]}, status=201)
+        third = retain("night-c")
+        snapshot_c = read("night-c")
+        maintenance(client, "flush")
+        maintenance(client, "compact")
+        assert compare(read("night-a"), base) and compare(read("night-b"), snapshot_b) and compare(read("night-c"), snapshot_c)
+        client.call("pins/night-a", method="DELETE")
+        released = maintenance(client, "compact")
+        missing = client.call(f"{root}/window?pin=night-a", status=404)["code"]
+        assert missing == "pin_missing" and compare(read("night-b"), snapshot_b) and compare(read("night-c"), snapshot_c)
+        late = [client.call(f"{root}/receipts/late-{index:02d}")["seq"] for index in range(16)]
+        process.kill()
+        process.wait(timeout=5)
+    timings = []
+    for _ in range(2):
+        started = monotonic()
+        with service(volume) as (client, _):
+            status = client.call("volume")
+            ready = round(monotonic() - started, 3)
+            assert ready < 2, ready
+            assert compare(read("night-b"), snapshot_b) and compare(read("night-c"), snapshot_c)
+            assert client.call(f"{root}/window?pin=night-a", status=404)["code"] == "pin_missing"
+            assert [client.call(f"{root}/receipts/late-{index:02d}")["seq"] for index in range(16)] == late
+            timings.append({"ready_s": ready, "open_ms": status["recovery"]["open_ms"], "replayed": status["recovery"]["replayed"]})
+    return {"retained": [first["name"], second["name"], third["name"]], "removed_rows": released["result"]["removed_rows"],
+            "reopened": timings, "late_receipts": len(late)}
+
+
+CASES = ("register", "oversize", "receipt", "conflict", "overlay", "withdraw", "window", "pin", "flush", "compact", "retention", "reopen", "torn-tail", "damaged", "lease")
 
 
 def main():
@@ -181,7 +246,9 @@ def main():
     args = parser.parse_args()
     with TemporaryDirectory(prefix="gridshade-example-") as scratch:
         root = Path(scratch) / "volume"
-        if args.case in {"reopen", "torn-tail", "damaged", "lease"}:
+        if args.case == "retention":
+            result = retained_example(root)
+        elif args.case in {"reopen", "torn-tail", "damaged", "lease"}:
             result = recovered(root, args.case)
         else:
             with service(root) as (client, _):

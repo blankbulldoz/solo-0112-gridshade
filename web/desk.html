@@ -15,6 +15,11 @@
 <form id="window-form" class="window-form"><label>起点 X<input id="wx" type="number" min="0" value="0" required></label><label>起点 Y<input id="wy" type="number" min="0" value="0" required></label><label>宽<input id="ww" type="number" min="1" value="18" required></label><label>高<input id="wh" type="number" min="1" value="12" required></label><button>读取</button></form>
 <div class="pin-controls"><button id="pin" class="primary" type="button">固定复核</button><button id="release" type="button" disabled>返回现行</button></div>
 </section>
+<section class="controls retain-controls" aria-label="留存复核">
+<label>留存名字<input id="retain-name" type="text" maxlength="48" placeholder="例如夜班-01"></label>
+<div class="pin-controls"><button id="retain" type="button">留存切面</button><button id="restore" type="button" disabled>读取留存</button><button id="forget" type="button" disabled>删除留存</button></div>
+<label>已留存<select id="retained" aria-label="已留存切面"></select></label>
+</section>
 <div class="workspace">
 <section class="scope" aria-labelledby="scope-title"><div class="scope-head"><div><h2 id="scope-title">探测器坐标面</h2><p id="cut">等待探测器</p></div><div class="legend"><span>出厂遮点</span><span>台架遮点</span><span>台架放行</span></div></div><div id="grid" class="grid" aria-label="遮点坐标"></div><div class="scope-foot" id="counts"></div></section>
 <aside class="editor" aria-labelledby="editor-title"><h2 id="editor-title">坐标标记</h2><p id="point-info">选择网格上的坐标查看来源。</p><form id="edit-form">

@@ -51,6 +51,10 @@
       "command": "python3 -m examples.exercise compact"
     },
     {
+      "workflow_id": "retention",
+      "command": "python3 -m examples.exercise retention"
+    },
+    {
       "workflow_id": "reopen",
       "command": "python3 -m examples.exercise reopen"
     },

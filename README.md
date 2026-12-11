@@ -23,10 +23,15 @@ python3 -m gridshade --volume .gridshade-volume --port 8743
 | 提交 | `POST detectors/{device}/edits`，字段 `request`、`expected`、`edits` | 新提交返回 201 及收据，原样重投返回 200。旧前置修订或请求号复用返回 409 |
 | 矩形 | `GET detectors/{device}/window?x=0&y=0&w=10&h=6`，可选 `pin` | 稀疏有效项、各层原因、当前切面及三类计数 |
 | 固定 | `POST pins`，空对象 | 固定令牌和当前提交序号 |
-| 释放 | `DELETE pins/{token}` | 原切面序号，重复引用返回 404 |
+| 留存 | `POST pins`，字段 `name`，可选 `device`、`window` | 有名字的持久留存项；同名字返回 409 |
+| 留存清单 | `GET retentions` | 同一切面下的留存名字、切面序号与捕获窗口 |
+| 释放 | `DELETE pins/{token}`，或 `DELETE pins/{name}` | 原切面序号，重复引用返回 404 |
+| 删除留存 | `DELETE retentions/{name}` | 删除后压实一轮即不可再读 |
 | 收据 | `GET detectors/{device}/receipts/{request}` | 原确认序号、修订、摘要和改动数 |
 | 维护 | `POST maintenance`，`kind` 取 `flush` 或 `compact` | 排队任务编号，已有任务时返回 409 |
 | 卷状态 | `GET volume` | 可见序号、检查点、日志代、保留视图、维护进度与启动恢复数据 |
+
+窗口读取可用 `pin` 指定进程令牌，也可用 `retain` 按名字读取留存切面；名字读取会先回放留存时捕获的矩形，显式 `x`、`y`、`w`、`h` 覆盖捕获值。
 
 编辑项示例 `{"x":2,"y":1,"plane":"bench","action":"pass","reason":"第二次曝光复测合格"}`。层值可用 `factory` 或 `bench`，操作可用 `mask`、`pass`、`remove`。台架显式放行和移除台架标记具有不同的遮点结果。边界及故障约定见 [项目规格](PROJECT_SPEC.md)。
 
@@ -37,6 +42,7 @@ python3 -m compileall -q gridshade examples
 python3 -m examples.exercise overlay
 python3 -m examples.exercise conflict
 python3 -m examples.exercise compact
+python3 -m examples.exercise retention
 python3 -m examples.exercise torn-tail
 python3 -m examples.exercise damaged
 ```

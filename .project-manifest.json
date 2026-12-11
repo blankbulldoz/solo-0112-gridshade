@@ -56,9 +56,10 @@
     },
     {
       "id": "snapshots",
-      "responsibility": "进程切面、版本查找及保留地平线",
+      "responsibility": "进程令牌、持久留存切面、版本查找及保留地平线",
       "paths": [
         "gridshade/pins.py",
+        "gridshade/retention.py",
         "gridshade/view.py",
         "gridshade/index.py",
         "gridshade/rows.py"
@@ -300,6 +301,25 @@
         "commit"
       ],
       "verification": "python3 -m examples.exercise compact"
+    },
+    {
+      "id": "retention",
+      "name": "留存复核切面",
+      "entry": "POST pins（带 name） / GET window?retain",
+      "success": "重开后按名字读回原窗口、原修订与两层原因",
+      "failure": "删除并压实后名字不可读",
+      "steps": [
+        "从入口构造目标操作",
+        "观察卷状态和返回值是否满足 留存复核切面"
+      ],
+      "module_ids": [
+        "http",
+        "snapshots",
+        "layout",
+        "windows",
+        "recovery"
+      ],
+      "verification": "python3 -m examples.exercise retention"
     },
     {
       "id": "reopen",

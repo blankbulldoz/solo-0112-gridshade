@@ -12,3 +12,11 @@ def point_key(device, x, y, plane):
 
 def receipt_key(device, request):
     return f"receipt/{device}/{request}"
+
+
+def retention_prefix():
+    return "retain/"
+
+
+def retention_key(name):
+    return f"retain/{name}"
