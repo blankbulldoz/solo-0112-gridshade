@@ -5,6 +5,7 @@ import {watchVolume} from "./volume.js";
 let pin = null;
 let devices = [];
 let observed = null;
+let approved = null;
 const picker = element("detector");
 const edit = element("edit-form");
 const current = () => devices.find(item => item.device === picker.value);
@@ -24,6 +25,8 @@ async function run(action) {
     element("release").disabled = !pin;
     element("commit").disabled = Boolean(pin) || observed?.device.device !== picker.value;
     element("demo").disabled = Boolean(pin);
+    element("approve").disabled = !current() || Boolean(pin) || !observed || observed.device.device !== picker.value;
+    element("enable-last").disabled = !approved || !current() || approved.device !== picker.value;
   }
 }
 
@@ -105,6 +108,65 @@ element("release").addEventListener("click", () => run(async () => {
   try { await api(`pins/${pin.token}`, "DELETE"); } catch (error) { if (error.code !== "pin_missing") throw error; }
   pin = null;
   await refreshDevices();
+}));
+
+function describeFrozen(frozen) {
+  const parts = [`启用代号 ${frozen.generation}`, `批准 ${frozen.approval}`, `切面 ${frozen.snapshot_seq}`, `修订 ${frozen.revision}`,
+    `遮点 ${frozen.counts.masked}`, `显式放行 ${frozen.counts.explicit_pass}`, `无标记 ${frozen.counts.unmarked}`];
+  return parts.join(" · ");
+}
+
+async function enabledGeneration(device) {
+  try {
+    return {generation: (await api(`detectors/${device}/enablement`)).generation};
+  } catch (error) {
+    if (error.code === "not_enabled") return {generation: 0};
+    throw error;
+  }
+}
+
+element("approve").addEventListener("click", () => run(async () => {
+  if (!observed || !current()) return;
+  const request = element("approval-request").value.trim() || `approval-${crypto.randomUUID()}`;
+  element("approval-request").value = request;
+  approved = await api(`detectors/${picker.value}/approvals`, "POST", {
+    request, expected: observed.device.revision,
+    window: {x: Number(element("wx").value), y: Number(element("wy").value), w: Number(element("ww").value), h: Number(element("wh").value)},
+  });
+  element("approval-log").textContent = `已批准 ${approved.request} · 切面 ${approved.snapshot_seq} · 修订 ${approved.revision} · 遮点 ${approved.counts.masked} · 显式放行 ${approved.counts.explicit_pass}`;
+  element("notice").textContent = `批准 ${approved.request} 已确认，可稍后启用`;
+}));
+
+element("enable-last").addEventListener("click", () => run(async () => {
+  if (!approved) return;
+  const request = element("enable-request").value.trim() || `enable-${crypto.randomUUID()}`;
+  element("enable-request").value = request;
+  const {generation} = await enabledGeneration(picker.value);
+  const enabled = await api(`detectors/${picker.value}/enablements`, "POST", {request, approval: approved.request, expected: generation});
+  element("approval-log").textContent = `已启用 ${enabled.request} · ${describeFrozen(enabled)}`;
+  element("notice").textContent = `启用代号 ${enabled.generation} 已发布`;
+}));
+
+element("read-enabled").addEventListener("click", () => run(async () => {
+  if (!current()) return;
+  try {
+    const frozen = await api(`detectors/${picker.value}/enablement`);
+    element("enabled-note").textContent = `现行启用 · ${describeFrozen(frozen)}`;
+    paint({window: frozen.window, points: frozen.points, counts: frozen.counts}, selectPoint);
+    element("scope-title").textContent = frozen.device.label;
+    element("cut").textContent = `启用 ${frozen.request} · 切面 ${frozen.snapshot_seq} · 修订 ${frozen.revision}`;
+    element("notice").textContent = "";
+  } catch (error) {
+    if (error.code !== "not_enabled") throw error;
+    element("enabled-note").textContent = "该探测器还没有启用的窗口";
+  }
+}));
+
+element("enable-read").addEventListener("click", () => run(async () => {
+  if (!current()) return;
+  const request = element("enable-request").value.trim();
+  const frozen = await api(`detectors/${picker.value}/enablements/${encodeURIComponent(request)}`);
+  element("approval-log").textContent = `回执 ${frozen.request} · ${describeFrozen(frozen)}`;
 }));
 element("demo").addEventListener("click", () => run(async () => {
   const device = "north-cell";

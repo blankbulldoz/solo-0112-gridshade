@@ -3,6 +3,7 @@ from threading import RLock
 
 from .errors import ServiceError
 from .journal import Journal
+from .keys import approval_scope
 from .lease import VolumeLease
 from .pins import Pins
 from .recovery import open_volume
@@ -40,10 +41,27 @@ class Engine:
     def view(self, token=None):
         with self.lock:
             seq = self.pins.position(token, self.seq)
-            indexes = [self.active] + [segment.index for segment in self.segments]
-            if self.frozen is not None:
-                indexes.append(self.frozen)
-            yield View(seq, indexes)
+            yield View(seq, self._indexes())
+
+    @contextmanager
+    def at(self, seq):
+        """Read a historical cut that a durable approval still refers to."""
+        with self.lock:
+            yield View(min(seq, self.seq), self._indexes())
+
+    def _indexes(self):
+        indexes = [self.active] + [segment.index for segment in self.segments]
+        if self.frozen is not None:
+            indexes.append(self.frozen)
+        return indexes
+
+    def retention(self):
+        """Oldest cut that must survive compaction: pins plus every approval."""
+        horizon = self.pins.horizon(self.seq)
+        view = View(self.seq, self._indexes())
+        for _, value in view.matching(approval_scope()):
+            horizon = min(horizon, value["snapshot_seq"])
+        return horizon
 
     def write(self, prepare):
         with self.view() as view:

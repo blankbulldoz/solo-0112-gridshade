@@ -1,3 +1,4 @@
+from .approvals import approvals, approve, current, enable, read_approval, read_enablement
 from .composite import inspect
 from .devices import list_devices, register
 from .errors import ServiceError
@@ -26,6 +27,20 @@ def route_request(engine, maintenance, method, path, query, body):
                 return (200 if result["replayed"] else 201), result
             case "GET", ["detectors", device, "receipts", request]:
                 return 200, find_receipt(engine, ident(device, "探测器编号"), ident(request, "请求号"))
+            case "GET", ["detectors", device, "approvals"]:
+                return 200, approvals(engine, ident(device, "探测器编号"), query.get("pin"))
+            case "GET", ["detectors", device, "approvals", request]:
+                return 200, read_approval(engine, ident(device, "探测器编号"), ident(request, "请求号"))
+            case "POST", ["detectors", device, "approvals"]:
+                result = approve(engine, ident(device, "探测器编号"), body)
+                return (200 if result["replayed"] else 201), result
+            case "GET", ["detectors", device, "enablement"]:
+                return 200, current(engine, ident(device, "探测器编号"))
+            case "POST", ["detectors", device, "enablements"]:
+                result = enable(engine, ident(device, "探测器编号"), body)
+                return (200 if result["replayed"] else 201), result
+            case "GET", ["detectors", device, "enablements", request]:
+                return 200, read_enablement(engine, ident(device, "探测器编号"), ident(request, "请求号"))
             case "POST", ["pins"]:
                 with engine.lock:
                     return 201, engine.pins.open(engine.seq)

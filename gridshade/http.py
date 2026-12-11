@@ -67,7 +67,10 @@ class Handler(BaseHTTPRequestHandler):
                 status, response = route_request(self.server.engine, self.server.maintenance, self.command, url.path, query, payload)
                 data, media = encode(response), "application/json; charset=utf-8"
         except ServiceError as exc:
-            status, data, media = exc.status, encode({"code": exc.code, "message": str(exc)}), "application/json; charset=utf-8"
+            payload = {"code": exc.code, "message": str(exc)}
+            if exc.detail:
+                payload.update(exc.detail)
+            status, data, media = exc.status, encode(payload), "application/json; charset=utf-8"
         except (TimeoutError, ConnectionError):
             return
         except Exception:

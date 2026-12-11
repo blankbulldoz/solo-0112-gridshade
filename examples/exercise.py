@@ -44,7 +44,22 @@ def maintenance(client, kind):
     raise RuntimeError("维护超时")
 
 
+def approve(client, request, expected, window, base=None, status=201):
+    body = {"request": request, "expected": expected, "window": window}
+    if base is not None:
+        body["base"] = base
+    return client.call(f"{ROOT}/approvals", body, status=status)
+
+
+def enable(client, request, approval, expected, status=201):
+    return client.call(f"{ROOT}/enablements", {"request": request, "approval": approval, "expected": expected}, status=status)
+
+
 def live_examples(client, case):
+    if case == "enable-load":
+        return load_examples(client)
+    if case in {"approve", "handover", "enable-race", "enable-replay"}:
+        return approval_examples(client, case)
     registered = register(client)
     if case == "register":
         assert client.call("detectors")["devices"][0]["width"] == 40
@@ -132,6 +147,29 @@ def live_examples(client, case):
     return {"pinned": first_pass, "released": second_pass, "concurrent_seq": concurrent["seq"]}
 
 
+def restarted(volume, case):
+    with service(volume) as (client, process):
+        register(client, 128, 128)
+        seeded = change(client, 0, "seed", point(2, 1), point(5, 5, plane="bench", action="pass", reason="台架放行"))
+        whole = {"x": 0, "y": 0, "w": 128, "h": 128}
+        approved = approve(client, "whole", seeded["revision"], whole)
+        enabled = enable(client, "pin-on", "whole", 0)
+        current = client.call(f"{ROOT}/enablement")
+        change(client, seeded["revision"], "late", point(9, 9))
+        process.kill()
+        process.wait(timeout=5)
+    with service(volume) as (client, _):
+        again = client.call(f"{ROOT}/enablement")
+        assert again["points"] == enabled["points"] == current["points"]
+        assert again["device"]["revision"] == enabled["revision"] != client.call(f"{ROOT}/window")["device"]["revision"]
+        replay = enable(client, "pin-on", "whole", 0, status=200)
+        assert replay["replayed"] and replay["seq"] == enabled["seq"] and replay["points"] == enabled["points"]
+        approval = client.call(f"{ROOT}/approvals/whole")
+        assert approval["snapshot_seq"] == approved["snapshot_seq"] and approval["points_sha256"] == approved["points_sha256"]
+        return {"generation": again["generation"], "replayed_seq": replay["seq"],
+                "revision": again["revision"], "live_revision": client.call(f"{ROOT}/window")["device"]["revision"]}
+
+
 def recovered(volume, case):
     with service(volume) as (client, process):
         register(client)
@@ -172,7 +210,134 @@ def recovered(volume, case):
     return {"seq": tail["seq"], "recoveries": timings, "prior_pin": "missing"}
 
 
-CASES = ("register", "oversize", "receipt", "conflict", "overlay", "withdraw", "window", "pin", "flush", "compact", "reopen", "torn-tail", "damaged", "lease")
+CASES = ("register", "oversize", "receipt", "conflict", "overlay", "withdraw", "window", "pin", "flush", "compact", "reopen", "torn-tail", "damaged", "lease",
+         "approve", "handover", "enable-race", "enable-replay", "enable-restart", "enable-load")
+
+
+def approval_examples(client, case):
+    register(client, 128, 128)
+    seed = change(client, 0, "seed", point(2, 1), point(5, 5, plane="bench", action="pass", reason="台架复测放行"))
+    revision = seed["revision"]
+    whole = {"x": 0, "y": 0, "w": 128, "h": 128}
+    first = approve(client, "whole", revision, whole)
+    assert first["points"] == 2 and first["counts"]["explicit_pass"] == 1
+    if case == "approve":
+        assert client.call(f"{ROOT}/approvals/whole")["points_sha256"] == first["points_sha256"]
+        assert client.call(f"{ROOT}/approvals")["approvals"][0]["request"] == "whole"
+        replay = approve(client, "whole", revision, whole, status=200)
+        assert replay["replayed"] and replay["seq"] == first["seq"]
+        assert approve(client, "whole", revision, {"x": 0, "y": 0, "w": 10, "h": 10}, status=409)["code"] == "request_reused"
+        stale = approve(client, "stale", revision - 1, whole, status=409)
+        assert stale["code"] == "stale_revision"
+        assert enable(client, "early", "whole", 1, status=409)["code"] == "enablement_superseded"
+        return {"approval": first["snapshot_seq"], "replay": replay["replayed"], "stale": stale["code"]}
+    if case in {"handover", "enable-race"}:
+        base = enable(client, "base", "whole", 0)
+        assert base["generation"] == 1 and base["revision"] == revision
+        left = approve(client, "left", revision, {"x": 0, "y": 0, "w": 64, "h": 64}, base="base")
+        right = approve(client, "right", revision, {"x": 64, "y": 64, "w": 64, "h": 64}, base="base")
+        assert left["snapshot_seq"] == right["snapshot_seq"] == base["snapshot_seq"]
+        change(client, revision, "drop-pass", point(5, 5, plane="bench", action="remove"))
+        assert client.call(f"{ROOT}/enablement")["counts"]["explicit_pass"] == 1
+        if case == "handover":
+            assert left["counts"]["explicit_pass"] == 1 and right["counts"]["explicit_pass"] == 0
+            done = enable(client, "left-on", "left", 1)
+            current = client.call(f"{ROOT}/enablement")
+            assert current["generation"] == done["generation"] == 2 and current["request"] == "left-on"
+            assert current["points"][1]["masked"] is False and current["points"][1]["source"] == "bench"
+            return {"base": base["snapshot_seq"], "left": left["counts"], "right": right["counts"],
+                    "current": current["generation"]}
+        with ThreadPoolExecutor(max_workers=2) as threads:
+            def racer(request, approval):
+                status, body = client.raw(f"{ROOT}/enablements",
+                                          {"request": request, "approval": approval, "expected": 1})
+                return status, body
+            one = threads.submit(racer, "enable-left", "left")
+            two = threads.submit(racer, "enable-right", "right")
+            outcomes = [one.result(), two.result()]
+        winners = [body for status, body in outcomes if status == 201]
+        losers = [body for status, body in outcomes if status == 409]
+        assert len(winners) == 1 and len(losers) == 1
+        assert losers[0]["code"] == "enablement_superseded"
+        assert losers[0]["enabled"]["request"] == winners[0]["request"]
+        assert losers[0]["enabled"]["generation"] == winners[0]["generation"] == 2
+        current = client.call(f"{ROOT}/enablement")
+        assert current["generation"] == 2 and current["request"] == winners[0]["request"]
+        replay = enable(client, winners[0]["request"], winners[0]["approval"], 1, status=200)
+        assert replay["replayed"] and replay["generation"] == 2
+        return {"winners": len(winners), "loser": losers[0]["code"], "seen": losers[0]["enabled"]["generation"],
+                "current": current["generation"]}
+    if case == "enable-load":
+        return load_examples(client)
+    assert case == "enable-replay"
+    enabled = enable(client, "pin-on", "whole", 0)
+    current = client.call(f"{ROOT}/enablement")
+    assert current["generation"] == enabled["generation"] == 1
+    assert current["points"] == enabled["points"] == client.call(f"{ROOT}/enablements/pin-on")["points"]
+    change(client, revision, "after-enable", point(9, 9))
+    assert client.call(f"{ROOT}/enablement")["points"] == enabled["points"]
+    replay = enable(client, "pin-on", "whole", 0, status=200)
+    assert replay["replayed"] and replay["seq"] == enabled["seq"] and replay["points"] == enabled["points"]
+    return {"enabled": enabled["generation"], "replay": replay["replayed"], "stable": enabled["points"] == current["points"]}
+
+
+def load_examples(client):
+    from statistics import median
+
+    register(client, 128, 128)
+    revision = 0
+    bulk = [point(index % 128, index // 128) for index in range(128 * 128)]
+    for offset in range(0, len(bulk), 128):
+        revision = change(client, revision, f"bulk-{offset // 128}", *bulk[offset:offset + 128])["revision"]
+    seeded = approve(client, "bulk", revision, {"x": 0, "y": 0, "w": 128, "h": 128})
+    assert seeded["counts"] == {"masked": 128 * 128, "explicit_pass": 0, "unmarked": 0}
+    enabled = enable(client, "bulk-on", "bulk", 0)
+
+    def editor(index):
+        expected = revision
+        for _ in range(500):
+            status, body = client.raw(f"{ROOT}/edits", {
+                "request": f"load-{index}", "expected": expected,
+                "edits": [point(index % 128, (index * 7) % 128, plane="bench", reason="并发标记")],
+            })
+            if status == 201:
+                return body["revision"]
+            assert status == 409 and body["code"] == "stale_revision", body
+            expected = body["actual"]
+        raise RuntimeError("并发编辑未能前进")
+
+    def compact_after_settle():
+        sleep(0.3)
+        job = client.call("maintenance", {"kind": "compact"}, status=202)
+        deadline = monotonic() + 8
+        while monotonic() < deadline:
+            status = client.call("volume")["maintenance"]
+            if status["id"] == job["id"] and status["state"] == "done":
+                return status["state"]
+            assert status["state"] != "failed", status
+            sleep(0.01)
+        raise RuntimeError("压实超时")
+
+    latencies = []
+    with ThreadPoolExecutor(max_workers=17) as workers:
+        compaction = workers.submit(compact_after_settle)
+        edits = [workers.submit(editor, index) for index in range(16)]
+        sleep(0.05)
+        for _ in range(25):
+            started = monotonic()
+            frozen = client.call(f"{ROOT}/enablement")
+            latencies.append((monotonic() - started) * 1000)
+            assert frozen["generation"] == enabled["generation"]
+            assert frozen["points"] == enabled["points"]
+            assert frozen["counts"] == enabled["counts"] and frozen["sha256"] == enabled["sha256"]
+        assert all(edit.result() > revision for edit in edits)
+        state = compaction.result()
+    latencies.sort()
+    p95 = latencies[min(len(latencies) - 1, int(round(0.95 * (len(latencies) - 1))))]
+    assert p95 <= 350, p95
+    return {"reads": len(latencies), "p95_ms": round(p95, 2), "max_ms": round(latencies[-1], 2),
+            "median_ms": round(median(latencies), 2), "points": len(enabled["points"]),
+            "compaction": state}
 
 
 def main():
@@ -183,6 +348,8 @@ def main():
         root = Path(scratch) / "volume"
         if args.case in {"reopen", "torn-tail", "damaged", "lease"}:
             result = recovered(root, args.case)
+        elif args.case == "enable-restart":
+            result = restarted(root, args.case)
         else:
             with service(root) as (client, _):
                 result = live_examples(client, args.case)

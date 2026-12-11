@@ -25,6 +25,12 @@ python3 -m gridshade --volume .gridshade-volume --port 8743
 | 固定 | `POST pins`，空对象 | 固定令牌和当前提交序号 |
 | 释放 | `DELETE pins/{token}` | 原切面序号，重复引用返回 404 |
 | 收据 | `GET detectors/{device}/receipts/{request}` | 原确认序号、修订、摘要和改动数 |
+| 批准 | `POST detectors/{device}/approvals`，字段 `request`、`expected`、`window`（或直接 `x`/`y`/`w`/`h`），可选 `base`、`reason` | 冻结切面序号、修订、坐标与摘要；重投 200，旧修订或换内容 409 |
+| 批准列表 | `GET detectors/{device}/approvals`，可选 `pin` | 该设备的批准窗口与冻结序号 |
+| 批准详情 | `GET detectors/{device}/approvals/{request}` | 冻结切面、计数与坐标摘要 |
+| 启用 | `POST detectors/{device}/enablements`，字段 `request`、`approval`、`expected` | 新启用返回 201 与代号、冻结坐标；前置代号不符 409 并附抢先回执 |
+| 现行启用 | `GET detectors/{device}/enablement` | 当前启用代号及当时批准的坐标、来源和放行 |
+| 启用回执 | `GET detectors/{device}/enablements/{request}` | 按回执号重读当时批准的冻结结果 |
 | 维护 | `POST maintenance`，`kind` 取 `flush` 或 `compact` | 排队任务编号，已有任务时返回 409 |
 | 卷状态 | `GET volume` | 可见序号、检查点、日志代、保留视图、维护进度与启动恢复数据 |
 
@@ -39,6 +45,12 @@ python3 -m examples.exercise conflict
 python3 -m examples.exercise compact
 python3 -m examples.exercise torn-tail
 python3 -m examples.exercise damaged
+python3 -m examples.exercise approve
+python3 -m examples.exercise handover
+python3 -m examples.exercise enable-race
+python3 -m examples.exercise enable-replay
+python3 -m examples.exercise enable-restart
+python3 -m examples.exercise enable-load
 ```
 
 示例通过真实 HTTP 接口运行，自动分配端口和隔离卷。运行 `python3 -m examples.exercise --help` 查看全部场景。正式自动化测试推迟。

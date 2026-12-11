@@ -65,6 +65,30 @@
     {
       "workflow_id": "lease",
       "command": "python3 -m examples.exercise lease"
+    },
+    {
+      "workflow_id": "approve",
+      "command": "python3 -m examples.exercise approve"
+    },
+    {
+      "workflow_id": "handover",
+      "command": "python3 -m examples.exercise handover"
+    },
+    {
+      "workflow_id": "enable-race",
+      "command": "python3 -m examples.exercise enable-race"
+    },
+    {
+      "workflow_id": "enable-replay",
+      "command": "python3 -m examples.exercise enable-replay"
+    },
+    {
+      "workflow_id": "enable-restart",
+      "command": "python3 -m examples.exercise enable-restart"
+    },
+    {
+      "workflow_id": "enable-load",
+      "command": "python3 -m examples.exercise enable-load"
     }
   ]
 }

@@ -12,3 +12,23 @@ def point_key(device, x, y, plane):
 
 def receipt_key(device, request):
     return f"receipt/{device}/{request}"
+
+
+def approval_prefix(device):
+    return f"approval/{device}/"
+
+
+def approval_scope():
+    return "approval/"
+
+
+def approval_key(device, request):
+    return f"{approval_prefix(device)}{request}"
+
+
+def enablement_key(device, request):
+    return f"enablement/{device}/{request}"
+
+
+def enabled_key(device):
+    return f"enabled/{device}"

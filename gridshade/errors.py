@@ -1,8 +1,9 @@
 class ServiceError(Exception):
-    def __init__(self, status, code, message):
+    def __init__(self, status, code, message, detail=None):
         super().__init__(message)
         self.status = status
         self.code = code
+        self.detail = detail
 
 
 class VolumeError(Exception):

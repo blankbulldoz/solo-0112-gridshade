@@ -48,15 +48,16 @@
     },
     {
       "id": "windows",
-      "responsibility": "窗口边界、两层可见性及来源",
+      "responsibility": "窗口边界、批准窗口冻结、两层可见性及来源、启用发布",
       "paths": [
         "gridshade/window.py",
-        "gridshade/composite.py"
+        "gridshade/composite.py",
+        "gridshade/approvals.py"
       ]
     },
     {
       "id": "snapshots",
-      "responsibility": "进程切面、版本查找及保留地平线",
+      "responsibility": "进程切面、历史切面读取、批准保留、版本查找及保留地平线",
       "paths": [
         "gridshade/pins.py",
         "gridshade/view.py",
@@ -373,6 +374,127 @@
         "wal"
       ],
       "verification": "python3 -m examples.exercise lease"
+    },
+    {
+      "id": "approve",
+      "name": "批准采集窗口",
+      "entry": "POST detectors/{device}/approvals",
+      "success": "冻结切面记录坐标来源与放行且同号重投返回原回执",
+      "failure": "旧修订或换内容批准被拒绝",
+      "steps": [
+        "按修订批准一个矩形窗口",
+        "核对冻结序号、计数与坐标摘要",
+        "原样重投并尝试换内容复用请求号"
+      ],
+      "module_ids": [
+        "http",
+        "windows",
+        "receipts",
+        "commit",
+        "wal"
+      ],
+      "verification": "python3 -m examples.exercise approve"
+    },
+    {
+      "id": "handover",
+      "name": "交班启用批准窗",
+      "entry": "POST detectors/{device}/enablements",
+      "success": "两份批准共用同一基准切面且启用后仍读出当时放行",
+      "failure": "后改坐标不进入采集读数",
+      "steps": [
+        "启用整窗作为基准",
+        "基于基准批准两份不同窗口",
+        "撤掉其中一份的台架放行后启用另一份"
+      ],
+      "module_ids": [
+        "http",
+        "windows",
+        "snapshots",
+        "commit",
+        "wal"
+      ],
+      "verification": "python3 -m examples.exercise handover"
+    },
+    {
+      "id": "enable-race",
+      "name": "并发启用仲裁",
+      "entry": "POST detectors/{device}/enablements",
+      "success": "两笔同代号启用只确认一笔且失利方看到抢先回执",
+      "failure": "同设备同时出现两份现行启用",
+      "steps": [
+        "基于同一代号并发提交两笔启用",
+        "确认仅一笔 201",
+        "失利方以 409 读取抢先启用回执"
+      ],
+      "module_ids": [
+        "http",
+        "windows",
+        "commit",
+        "wal",
+        "receipts"
+      ],
+      "verification": "python3 -m examples.exercise enable-race"
+    },
+    {
+      "id": "enable-replay",
+      "name": "重投启用回执",
+      "entry": "POST detectors/{device}/enablements",
+      "success": "已确认启用的原请求号重投返回原回执且坐标不被后改覆盖",
+      "failure": "重投产生新代号或换入新坐标",
+      "steps": [
+        "启用一份批准",
+        "修改坐标后读取现行启用",
+        "用原请求号重投并核对原回执"
+      ],
+      "module_ids": [
+        "http",
+        "windows",
+        "receipts",
+        "commit",
+        "wal"
+      ],
+      "verification": "python3 -m examples.exercise enable-replay"
+    },
+    {
+      "id": "enable-restart",
+      "name": "重启后重读启用",
+      "entry": "服务启动 / GET detectors/{device}/enablements/{request}",
+      "success": "重启后现行启用与批准切面一致且原请求号得到原回执",
+      "failure": "重启丢失启用回执或换入新坐标",
+      "steps": [
+        "启用批准并修改坐标",
+        "强杀进程重启",
+        "读取现行启用并用原请求号重投"
+      ],
+      "module_ids": [
+        "recovery",
+        "wal",
+        "layout",
+        "http",
+        "windows",
+        "receipts"
+      ],
+      "verification": "python3 -m examples.exercise enable-restart"
+    },
+    {
+      "id": "enable-load",
+      "name": "压测采集读取",
+      "entry": "GET detectors/{device}/enablement",
+      "success": "16 笔并发编辑并有压实时 25 次 128×128 读取 P95 不超过 350 毫秒",
+      "failure": "读取混入半份或后改的批准窗口",
+      "steps": [
+        "装载 128×128 整面并启用批准",
+        "并发提交 16 笔编辑并发起压实",
+        "连续读取 25 次核对每份结果完整一致"
+      ],
+      "module_ids": [
+        "http",
+        "windows",
+        "snapshots",
+        "commit",
+        "layout"
+      ],
+      "verification": "python3 -m examples.exercise enable-load"
     }
   ]
 }

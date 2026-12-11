@@ -19,7 +19,8 @@ def submit(engine, device, body):
         if replay is not None:
             return {}, replay
         if current["revision"] != expected:
-            raise ServiceError(409, "stale_revision", f"探测器已更新到修订 {current['revision']}，请重新查看")
+            raise ServiceError(409, "stale_revision", f"探测器已更新到修订 {current['revision']}，请重新查看",
+                               {"expected": expected, "actual": current["revision"]})
         revision = current["revision"] + 1
         receipt = {"request": request, "revision": revision, "seq": seq, "changes": len(edits), "sha256": signature}
         changes = {device_key(device): {**current, "revision": revision}, key: receipt}

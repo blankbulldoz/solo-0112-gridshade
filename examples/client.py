@@ -24,6 +24,18 @@ class Client:
             assert response.code == status, (path, status, response.code, result)
             return result
 
+    def raw(self, path, body=None, *, method=None):
+        """Return (status, body) without asserting, for races and retries."""
+        data = None if body is None else json.dumps(body).encode()
+        req = Request(f"{self.origin}/gridshade/v1/{path}", data,
+                      {"Content-Type": "application/json"}, method=method)
+        try:
+            response = urlopen(req, timeout=8)
+        except HTTPError as exc:
+            response = exc
+        with response:
+            return response.code, json.load(response)
+
 
 def spawn(volume):
     return subprocess.Popen([sys.executable, "-m", "gridshade", "--volume", str(volume), "--port", "0", "--auto-rows", "0"],

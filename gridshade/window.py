@@ -11,10 +11,10 @@ class Window:
     height: int
 
     @classmethod
-    def from_query(cls, query, device):
+    def from_mapping(cls, values, device):
         def read(name, default):
             try:
-                return int(query[name]) if name in query else default
+                return int(values[name]) if name in values else default
             except (ValueError, TypeError):
                 invalid("矩形参数须为整数")
 
@@ -24,6 +24,17 @@ class Window:
         width = integer(read("w", columns - x), 1, columns - x, "窗口宽度")
         height = integer(read("h", rows - y), 1, rows - y, "窗口高度")
         return cls(x, y, width, height)
+
+    @classmethod
+    def from_query(cls, query, device):
+        return cls.from_mapping(query, device)
+
+    @classmethod
+    def from_record(cls, record):
+        return cls(record["x"], record["y"], record["width"], record["height"])
+
+    def wire(self):
+        return {"x": self.x, "y": self.y, "width": self.width, "height": self.height}
 
     def contains(self, x, y):
         return self.x <= x < self.x + self.width and self.y <= y < self.y + self.height

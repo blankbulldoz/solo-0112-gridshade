@@ -37,7 +37,7 @@ def compact(engine):
         if not engine.segments:
             return {"removed_rows": 0}
         runs = tuple(engine.segments)
-        horizon = engine.pins.horizon(engine.seq)
+        horizon = engine.retention()
     segment = write_segment(engine.root, compact_rows(runs, horizon))
     refs = (segment.ref,) if segment.index.count else ()
     new = Manifest(engine.manifest.cutoff, engine.manifest.high, refs)
