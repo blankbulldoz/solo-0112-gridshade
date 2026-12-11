@@ -27,6 +27,10 @@ class VersionIndex:
             yield self._sorted[index]
             index += 1
 
+    def chain(self, key):
+        """Rows of one key in this index, ordered by commit seq."""
+        return tuple(self._chains.get(key, ()))
+
     def rows(self):
         for chain in self._chains.values():
             yield from chain

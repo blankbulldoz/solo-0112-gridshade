@@ -1,6 +1,7 @@
 import {api, element} from "./transport.js";
 import {paint} from "./canvas.js";
 import {watchVolume} from "./volume.js";
+import {wireTrace} from "./trace.js";
 
 let pin = null;
 let devices = [];
@@ -121,3 +122,4 @@ element("demo").addEventListener("click", () => run(async () => {
 }));
 run(() => refreshDevices());
 watchVolume(run);
+wireTrace(run);
