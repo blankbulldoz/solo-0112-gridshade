@@ -89,11 +89,18 @@ form("edit-form", async body => {
   if (!observed || pin || observed.device.device !== picker.value) return;
   const request = `web-${crypto.randomUUID()}`;
   element("receipt-form").elements.request.value = request;
-  const response = await api(`detectors/${picker.value}/edits`, "POST", {
-    request, expected: observed.device.revision, edits: [{...body, x: Number(body.x), y: Number(body.y)}],
-  });
-  await readWindow();
-  element("notice").textContent = `修订 ${response.revision} 已确认 · ${request}`;
+  try {
+    const response = await api(`detectors/${picker.value}/edits`, "POST", {
+      request, expected: observed.device.revision, edits: [{...body, x: Number(body.x), y: Number(body.y)}],
+    });
+    await readWindow();
+    element("notice").textContent = `修订 ${response.revision} 已确认 · ${request}`;
+  } catch (error) {
+    if (error.code !== "stale_revision" || !error.details?.conflicts?.length) throw error;
+    const spots = error.details.conflicts.map(item => `(${item.x}, ${item.y}) ${item.plane === "bench" ? "台架" : "出厂"}层 @修订 ${item.revision}`);
+    await readWindow();
+    element("notice").textContent = `整批未生效，已被他人写入：${spots.join("；")}。请基于现行修订重提。`;
+  }
 });
 form("receipt-form", async body => {
   if (!current()) return;

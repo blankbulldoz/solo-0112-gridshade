@@ -175,8 +175,8 @@
       "id": "conflict",
       "name": "并发修订编辑",
       "entry": "POST edits",
-      "success": "并发两笔只确认一笔且新 cut 可读",
-      "failure": "旧修订批次整体拒绝",
+      "success": "重叠层和坐标的两笔并发只确认一笔且新 cut 可读，无交集旧批仍确认",
+      "failure": "触碰他人已写层和坐标的旧修订批次整体拒绝并列出冲突位置",
       "steps": [
         "从入口构造目标操作",
         "观察卷状态和返回值是否满足 并发修订编辑"
@@ -189,6 +189,43 @@
         "wal"
       ],
       "verification": "python3 -m examples.exercise conflict"
+    },
+    {
+      "id": "merge",
+      "name": "按层坐标合并旧修订",
+      "entry": "POST edits",
+      "success": "同起点的无交集提交全部确认，一个层或坐标重叠时整批拒绝并给出位置",
+      "failure": "已移走再写回的点仍被识别为冲突，另一层可独立更新",
+      "steps": [
+        "从入口构造目标操作",
+        "观察卷状态和返回值是否满足 按层坐标合并旧修订"
+      ],
+      "module_ids": [
+        "http",
+        "edits",
+        "commit",
+        "windows"
+      ],
+      "verification": "python3 -m examples.exercise merge"
+    },
+    {
+      "id": "soak",
+      "name": "成对提交吞吐",
+      "entry": "POST edits",
+      "success": "256×256 上 32 次成对提交各 16 点，穿插刷段压实，P95 不超过 450 毫秒",
+      "failure": "对子有交集或延迟超限时整组判定失败",
+      "steps": [
+        "从入口构造目标操作",
+        "观察卷状态和返回值是否满足 成对提交吞吐"
+      ],
+      "module_ids": [
+        "http",
+        "edits",
+        "commit",
+        "wal",
+        "layout"
+      ],
+      "verification": "python3 -m examples.exercise soak"
     },
     {
       "id": "overlay",
@@ -320,6 +357,27 @@
         "receipts"
       ],
       "verification": "python3 -m examples.exercise reopen"
+    },
+    {
+      "id": "reopen-merge",
+      "name": "重开成对确认卷",
+      "entry": "服务启动 / GET receipts",
+      "success": "两次重开后已确认批次的收据与叠合一致，原请求重投不再写入",
+      "failure": "重投产生新序号或收据摘要改变",
+      "steps": [
+        "从入口构造目标操作",
+        "观察卷状态和返回值是否满足 重开成对确认卷"
+      ],
+      "module_ids": [
+        "recovery",
+        "wal",
+        "layout",
+        "http",
+        "windows",
+        "receipts",
+        "edits"
+      ],
+      "verification": "python3 -m examples.exercise reopen-merge"
     },
     {
       "id": "torn-tail",

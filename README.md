@@ -20,7 +20,7 @@ python3 -m gridshade --volume .gridshade-volume --port 8743
 |---|---|---|
 | 登记 | `POST detectors`，字段 `device`、`label`、`width`、`height` | 设备修订 `0`，固定几何 1–512 |
 | 设备清单 | `GET detectors?pin=...`，令牌可省略 | 同一切面的设备修订与可见提交序号 |
-| 提交 | `POST detectors/{device}/edits`，字段 `request`、`expected`、`edits` | 新提交返回 201 及收据，原样重投返回 200。旧前置修订或请求号复用返回 409 |
+| 提交 | `POST detectors/{device}/edits`，字段 `request`、`expected`、`edits` | 新提交返回 201 及收据，原样重投返回 200。前置修订超前、触碰层和坐标已被他人写入或请求号复用返回 409 |
 | 矩形 | `GET detectors/{device}/window?x=0&y=0&w=10&h=6`，可选 `pin` | 稀疏有效项、各层原因、当前切面及三类计数 |
 | 固定 | `POST pins`，空对象 | 固定令牌和当前提交序号 |
 | 释放 | `DELETE pins/{token}` | 原切面序号，重复引用返回 404 |
@@ -28,7 +28,7 @@ python3 -m gridshade --volume .gridshade-volume --port 8743
 | 维护 | `POST maintenance`，`kind` 取 `flush` 或 `compact` | 排队任务编号，已有任务时返回 409 |
 | 卷状态 | `GET volume` | 可见序号、检查点、日志代、保留视图、维护进度与启动恢复数据 |
 
-编辑项示例 `{"x":2,"y":1,"plane":"bench","action":"pass","reason":"第二次曝光复测合格"}`。层值可用 `factory` 或 `bench`，操作可用 `mask`、`pass`、`remove`。台架显式放行和移除台架标记具有不同的遮点结果。边界及故障约定见 [项目规格](PROJECT_SPEC.md)。
+编辑项示例 `{"x":2,"y":1,"plane":"bench","action":"pass","reason":"第二次曝光复测合格"}`。层值可用 `factory` 或 `bench`，操作可用 `mask`、`pass`、`remove`。台架显式放行和移除台架标记具有不同的遮点结果。以 `expected` 为起点的提交只要不触碰他人自该修订以来写过的层与坐标即可确认；否则返回 `stale_revision` 并在 `conflicts` 中逐项列出 `x`、`y`、`plane`、`expected`、`revision` 与现行 `action`。边界及故障约定见 [项目规格](PROJECT_SPEC.md)。
 
 ## 工作流验证
 
@@ -36,7 +36,11 @@ python3 -m gridshade --volume .gridshade-volume --port 8743
 python3 -m compileall -q gridshade examples
 python3 -m examples.exercise overlay
 python3 -m examples.exercise conflict
+python3 -m examples.exercise merge
+python3 -m examples.exercise soak
 python3 -m examples.exercise compact
+python3 -m examples.exercise reopen
+python3 -m examples.exercise reopen-merge
 python3 -m examples.exercise torn-tail
 python3 -m examples.exercise damaged
 ```

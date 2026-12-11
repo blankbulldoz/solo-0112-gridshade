@@ -3,9 +3,12 @@ class View:
         self.seq = seq
         self.indexes = indexes
 
-    def get(self, key):
+    def latest(self, key):
         versions = (index.at(key, self.seq) for index in self.indexes)
-        row = max((item for item in versions if item is not None), key=lambda item: item.seq, default=None)
+        return max((item for item in versions if item is not None), key=lambda item: item.seq, default=None)
+
+    def get(self, key):
+        row = self.latest(key)
         return None if row is None else row.value
 
     def matching(self, prefix):

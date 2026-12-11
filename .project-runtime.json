@@ -27,6 +27,14 @@
       "command": "python3 -m examples.exercise conflict"
     },
     {
+      "workflow_id": "merge",
+      "command": "python3 -m examples.exercise merge"
+    },
+    {
+      "workflow_id": "soak",
+      "command": "python3 -m examples.exercise soak"
+    },
+    {
       "workflow_id": "overlay",
       "command": "python3 -m examples.exercise overlay"
     },
@@ -53,6 +61,10 @@
     {
       "workflow_id": "reopen",
       "command": "python3 -m examples.exercise reopen"
+    },
+    {
+      "workflow_id": "reopen-merge",
+      "command": "python3 -m examples.exercise reopen-merge"
     },
     {
       "workflow_id": "torn-tail",

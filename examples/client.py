@@ -11,7 +11,7 @@ class Client:
     def __init__(self, origin):
         self.origin = origin
 
-    def call(self, path, body=None, *, method=None, status=200):
+    def attempt(self, path, body=None, *, method=None):
         data = None if body is None else json.dumps(body).encode()
         req = Request(f"{self.origin}/gridshade/v1/{path}", data,
                       {"Content-Type": "application/json"}, method=method)
@@ -20,9 +20,12 @@ class Client:
         except HTTPError as exc:
             response = exc
         with response:
-            result = json.load(response)
-            assert response.code == status, (path, status, response.code, result)
-            return result
+            return response.code, json.load(response)
+
+    def call(self, path, body=None, *, method=None, status=200):
+        code, result = self.attempt(path, body, method=method)
+        assert code == status, (path, status, code, result)
+        return result
 
 
 def spawn(volume):
