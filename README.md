@@ -42,3 +42,25 @@ python3 -m examples.exercise damaged
 ```
 
 示例通过真实 HTTP 接口运行，自动分配端口和隔离卷。运行 `python3 -m examples.exercise --help` 查看全部场景。正式自动化测试推迟。
+
+## 第二版持久格式与迁移
+
+`gridshade2` 是第二版持久格式程序，业务契约与 v1 完全一致，差异只在持久层：新日志帧 `GSW2` 使用 BLAKE2b-256 摘要与标志位，卷根目录的 `switch.json` 记录 `takeover` / `committed` 状态。接管期仍写 v1 的 `GSW1` 帧，旧版服务可随时回退开启；值班员确认切换后才启用 `GSW2`，此后旧版程序开启该卷会被明确拒绝（退出码 2，`REFUSED_VOLUME_SWITCHED`）且不改写任何字节。格式细节与崩溃安全流程见 [格式迁移说明](docs/FORMAT_V2_MIGRATION.md)。
+
+```sh
+# 首次接管纯 v1 卷（之后开启无需再加 --takeover）
+python3 -m gridshade2 serve --volume .gridshade-volume --takeover --port 8744
+# 只读判定卷当前归属：legacy / takeover / committed
+python3 -m gridshade2 switch-status --volume .gridshade-volume
+# 确认切换；--crash-inject 可复演 rename 前后的中断现场
+python3 -m gridshade2 commit-switch --volume .gridshade-volume
+```
+
+可复跑的兼容验证（单元测试 + 真实子进程端到端剧本，临时目录从零建卷）：
+
+```sh
+python3 -m compileall -q gridshade gridshade2 migration_tests
+python3 migration_tests/run_all.py
+```
+
+剧本覆盖 160 批 × 128 改动形成 3 个旧段、16 笔未入段确认与急停、v2 接管（台架放行/撤销、原请求重投、仅末帧不完整的卷副本）、接管期 16 笔编辑与两次重开、v1 回退逐笔核对、确认切换中断判定、切换后旧版零改写拒绝，以及两代启动到首笔编辑 ≤ 2 秒的预算核对。

@@ -11,9 +11,10 @@ from .static import asset
 class Server(ThreadingHTTPServer):
     daemon_threads = False
 
-    def __init__(self, endpoint, engine, maintenance):
+    def __init__(self, endpoint, engine, maintenance, router=route_request):
         self.engine = engine
         self.maintenance = maintenance
+        self.router = router
         super().__init__(endpoint, Handler)
 
     def get_request(self):
@@ -64,7 +65,9 @@ class Handler(BaseHTTPRequestHandler):
                     raise ServiceError(400, "invalid_query", "查询参数无效") from exc
                 query = {name: keys[0] for name, keys in values.items()}
                 payload = self._body() if self.command == "POST" else {}
-                status, response = route_request(self.server.engine, self.server.maintenance, self.command, url.path, query, payload)
+                status, response = self.server.router(
+                    self.server.engine, self.server.maintenance,
+                    self.command, url.path, query, payload)
                 data, media = encode(response), "application/json; charset=utf-8"
         except ServiceError as exc:
             status, data, media = exc.status, encode({"code": exc.code, "message": str(exc)}), "application/json; charset=utf-8"

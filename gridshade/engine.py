@@ -1,6 +1,7 @@
 from contextlib import contextmanager
 from threading import RLock
 
+from .compat import ensure_legacy_open
 from .errors import ServiceError
 from .journal import Journal
 from .lease import VolumeLease
@@ -16,6 +17,9 @@ class Engine:
         self.lease = VolumeLease(path)
         self.root = self.lease.path
         try:
+            # 取得写租约后、触碰任何卷内数据前先判定格式代次；
+            # 已确认切换到 v2 的卷在此被拒绝，且全程不发生写操作。
+            ensure_legacy_open(self.root)
             opened = open_volume(self.root)
             self.journal = Journal(self.root, opened.generation)
         except BaseException:
